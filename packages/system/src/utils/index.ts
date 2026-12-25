@@ -41,6 +41,11 @@ export * from './store';
 import { errorMessages } from './constants';
 import { boxToRect, getBoundsOfBoxes, nodeToBox } from './general';
 import { isInternalNodeBase } from './graph';
+import {
+  sanitizeEdgeForWasm,
+  sanitizeInternalNodeForWasm,
+  sanitizeNodeForWasm,
+} from './wasm-sanitize';
 
 export type GetBezierPathParams = {
   sourceX: number;
@@ -201,8 +206,8 @@ export function getElevatedEdgeZIndex(params: {
   zIndexMode?: ZIndexMode;
 }): number {
   return getWasm().getElevatedEdgeZIndex(
-    params.sourceNode,
-    params.targetNode,
+    sanitizeInternalNodeForWasm(params.sourceNode),
+    sanitizeInternalNodeForWasm(params.targetNode),
     params.selected ?? false,
     params.zIndex ?? 0,
     params.elevateOnSelect ?? false,
@@ -217,6 +222,38 @@ export function getEdgeId(params: Connection | EdgeBase): string {
     params.target,
     params.targetHandle ?? undefined,
   );
+}
+
+function stripEdgeExtras(edge: Record<string, unknown>): Record<string, unknown> {
+  const {
+    data: _d,
+    label: _l,
+    labelStyle: _ls,
+    labelBgStyle: _lbs,
+    style: _s,
+    domAttributes: _da,
+    ...rest
+  } = edge;
+  return rest;
+}
+
+function hydrateEdges<EdgeType extends EdgeBase>(
+  items: EdgeType[],
+  extras: Map<string, Record<string, unknown>>,
+): EdgeType[] {
+  return items.map((item) => {
+    const extra = extras.get(item.id);
+    if (!extra) {
+      return item;
+    }
+    const out: Record<string, unknown> = { ...item };
+    for (const field of ['data', 'label', 'labelStyle', 'labelBgStyle', 'style', 'domAttributes'] as const) {
+      if (field in extra) {
+        out[field] = extra[field];
+      }
+    }
+    return out as EdgeType;
+  });
 }
 
 export function addEdge<EdgeType extends EdgeBase = EdgeBase>(
@@ -234,7 +271,16 @@ export function addEdge<EdgeType extends EdgeBase = EdgeBase>(
     ? { ...edgeParams }
     : ({ ...edgeParams, id: edgeIdGenerator(edgeParams) } as EdgeType);
 
-  const res = getWasm().addEdge(candidate, edges) as {
+  const extras = new Map<string, Record<string, unknown>>();
+  for (const e of edges) {
+    extras.set(e.id, e as unknown as Record<string, unknown>);
+  }
+  extras.set(candidate.id, candidate as unknown as Record<string, unknown>);
+
+  const res = getWasm().addEdge(
+    stripEdgeExtras(candidate as unknown as Record<string, unknown>),
+    edges.map((e) => stripEdgeExtras(e as unknown as Record<string, unknown>)),
+  ) as {
     items: EdgeType[];
     diagnostic?: { id: string; message: string } | null;
     changed: boolean;
@@ -242,7 +288,7 @@ export function addEdge<EdgeType extends EdgeBase = EdgeBase>(
   if (res.diagnostic) {
     options?.onError?.(res.diagnostic.id, res.diagnostic.message);
   }
-  return res.changed ? res.items : edges;
+  return res.changed ? hydrateEdges(res.items, extras) : edges;
 }
 
 export function reconnectEdge<EdgeType extends EdgeBase = EdgeBase>(
@@ -258,10 +304,15 @@ export function reconnectEdge<EdgeType extends EdgeBase = EdgeBase>(
 
   const shouldReplaceId = options.shouldReplaceId ?? true;
   const customEdgeId = shouldReplaceId && options.getEdgeId ? options.getEdgeId(newConnection) : undefined;
+  const extras = new Map<string, Record<string, unknown>>();
+  for (const e of edges) {
+    extras.set(e.id, e as unknown as Record<string, unknown>);
+  }
+  const oldExtra = oldEdge as unknown as Record<string, unknown>;
   const res = getWasm().reconnectEdge(
-    oldEdge,
+    stripEdgeExtras(oldExtra),
     newConnection,
-    edges,
+    edges.map((e) => stripEdgeExtras(e as unknown as Record<string, unknown>)),
     shouldReplaceId,
     customEdgeId,
   ) as {
@@ -272,7 +323,12 @@ export function reconnectEdge<EdgeType extends EdgeBase = EdgeBase>(
   if (res.diagnostic) {
     options.onError?.(res.diagnostic.id, res.diagnostic.message);
   }
-  return res.changed ? res.items : edges;
+  if (!res.changed) {
+    return edges;
+  }
+  const newId = customEdgeId ?? (shouldReplaceId ? getEdgeId(newConnection) : oldEdge.id);
+  extras.set(newId, oldExtra);
+  return hydrateEdges(res.items, extras);
 }
 
 export function getMarkerId(marker: EdgeMarkerType | undefined, id?: string | null): string {
@@ -292,7 +348,7 @@ export function createMarkerIds(
   } = {},
 ): MarkerProps[] {
   return getWasm().createMarkerIds(
-    edges,
+    edges.map(sanitizeEdgeForWasm),
     options.id ?? undefined,
     options.defaultColor ?? undefined,
     options.defaultMarkerStart,
@@ -318,7 +374,7 @@ export function getNodesBounds<NodeType extends NodeBase = NodeBase>(
     if (concreteNodes.length === 0) {
       return { x: 0, y: 0, width: 0, height: 0 };
     }
-    return getWasm().getNodesBounds(concreteNodes, params.nodeOrigin) as Rect;
+    return getWasm().getNodesBounds(concreteNodes.map(sanitizeNodeForWasm), params.nodeOrigin) as Rect;
   }
 
   let hasNode = false;
@@ -345,7 +401,13 @@ export function getIncomers<NodeType extends NodeBase = NodeBase, EdgeType exten
   nodes: NodeType[],
   edges: EdgeType[],
 ): NodeType[] {
-  return getWasm().getIncomers(node.id, nodes, edges) as NodeType[];
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const res = getWasm().getIncomers(
+    node.id,
+    nodes.map(sanitizeNodeForWasm),
+    edges.map(sanitizeEdgeForWasm),
+  ) as NodeType[];
+  return res.map((n) => byId.get(n.id) ?? n);
 }
 
 export function getOutgoers<NodeType extends NodeBase = NodeBase, EdgeType extends EdgeBase = EdgeBase>(
@@ -353,17 +415,25 @@ export function getOutgoers<NodeType extends NodeBase = NodeBase, EdgeType exten
   nodes: NodeType[],
   edges: EdgeType[],
 ): NodeType[] {
-  return getWasm().getOutgoers(node.id, nodes, edges) as NodeType[];
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const res = getWasm().getOutgoers(
+    node.id,
+    nodes.map(sanitizeNodeForWasm),
+    edges.map(sanitizeEdgeForWasm),
+  ) as NodeType[];
+  return res.map((n) => byId.get(n.id) ?? n);
 }
 
 export function getConnectedEdges<NodeType extends NodeBase = NodeBase, EdgeType extends EdgeBase = EdgeBase>(
   nodes: (NodeType | { id: string })[],
   edges: EdgeType[],
 ): EdgeType[] {
-  return getWasm().getConnectedEdges(
+  const byId = new Map(edges.map((e) => [e.id, e]));
+  const res = getWasm().getConnectedEdges(
     nodes.map((n) => n.id),
-    edges,
+    edges.map(sanitizeEdgeForWasm),
   ) as EdgeType[];
+  return res.map((e) => byId.get(e.id) ?? e);
 }
 
 export function getElementsToRemove<NodeType extends NodeBase = NodeBase, EdgeType extends EdgeBase = EdgeBase>(params: {
@@ -394,12 +464,19 @@ export function getElementsToRemove<NodeType extends NodeBase = NodeBase, EdgeTy
     .map((e) => e.id)
     .filter((id): id is string => typeof id === 'string');
 
-  const result = getWasm().getElementsToRemove(
+  const raw = getWasm().getElementsToRemove(
     nodeIds,
     edgeIds,
-    params.nodes,
-    params.edges,
+    params.nodes.map(sanitizeNodeForWasm),
+    params.edges.map(sanitizeEdgeForWasm),
   ) as { nodes: NodeType[]; edges: EdgeType[] };
+
+  const nodeById = new Map(params.nodes.map((n) => [n.id, n]));
+  const edgeById = new Map(params.edges.map((e) => [e.id, e]));
+  const result = {
+    nodes: raw.nodes.map((n) => nodeById.get(n.id) ?? n),
+    edges: raw.edges.map((e) => edgeById.get(e.id) ?? e),
+  };
 
   if (!params.onBeforeDelete) {
     return result;

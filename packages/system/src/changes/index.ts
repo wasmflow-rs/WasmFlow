@@ -21,6 +21,11 @@ import type {
   XYPosition,
 } from '../types';
 import { getWasm } from '../wasm';
+import {
+  sanitizeEdgeForWasm,
+  sanitizeInternalNodeForWasm,
+  sanitizeNodeForWasm,
+} from '../utils/wasm-sanitize';
 
 type ChangeOfType<ChangeType extends { type: string }, T extends ChangeType['type']> = Extract<
   ChangeType,
@@ -115,7 +120,7 @@ export function handleParentExpand(
   parentLookup: ParentLookup,
   nodeOrigin: NodeOrigin = [0, 0],
 ): (DimensionChange | PositionChange)[] {
-  const nodesArray = Array.from(nodeLookup.values()) as InternalNodeBase[];
+  const nodesArray = Array.from(nodeLookup.values()).map(sanitizeInternalNodeForWasm);
   const parentsArray = Array.from(parentLookup.entries()).map(([parentId, childMap]) => ({
     parentId,
     childIds: Array.from(childMap.keys()),
@@ -128,6 +133,45 @@ export function handleParentExpand(
   ) as (DimensionChange | PositionChange)[];
 }
 
+function stripNodeForWasm<T extends NodeBase>(node: T): Record<string, unknown> {
+  const { data: _d, style: _s, domAttributes: _da, ...rest } = node as T & Record<string, unknown>;
+  return { ...rest, data: {} };
+}
+
+function stripEdgeForWasm<T extends EdgeBase>(edge: T): Record<string, unknown> {
+  const {
+    data: _d,
+    label: _l,
+    labelStyle: _ls,
+    labelBgStyle: _lbs,
+    style: _s,
+    domAttributes: _da,
+    ...rest
+  } = edge as T & Record<string, unknown>;
+  return rest;
+}
+
+function stripExtraKeys<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (
+      v === undefined ||
+      typeof v === 'function' ||
+      typeof v === 'symbol' ||
+      k === 'data' ||
+      k === 'label' ||
+      k === 'labelStyle' ||
+      k === 'labelBgStyle' ||
+      k === 'style' ||
+      k === 'domAttributes'
+    ) {
+      continue;
+    }
+    out[k] = v;
+  }
+  return out;
+}
+
 export function applyNodeChanges<NodeType extends NodeBase = NodeBase>(
   changes: NodeChange<NodeType>[],
   nodes: NodeType[],
@@ -135,7 +179,69 @@ export function applyNodeChanges<NodeType extends NodeBase = NodeBase>(
   if (!changes.length) {
     return nodes;
   }
-  return getWasm().applyNodeChanges(changes, nodes) as NodeType[];
+
+  const baseExtras = new Map<string, Record<string, unknown>>();
+  for (const n of nodes) {
+    baseExtras.set(n.id, n as unknown as Record<string, unknown>);
+  }
+
+  const itemExtras = new Map<string, Record<string, unknown>>();
+  const dataOverrides = new Map<string, { data: unknown; replace: boolean }>();
+
+  const cleanChanges = changes.map((c) => {
+    if (c.type === 'add' || c.type === 'replace') {
+      itemExtras.set(c.item.id, c.item as unknown as Record<string, unknown>);
+      return { ...c, item: stripNodeForWasm(c.item) };
+    }
+    if (c.type === 'update') {
+      itemExtras.set(c.id, { ...(itemExtras.get(c.id) ?? {}), ...(c.item as unknown as Record<string, unknown>) });
+      return { ...c, item: stripExtraKeys(c.item as unknown as Record<string, unknown>) };
+    }
+    if (c.type === 'data') {
+      const prev = dataOverrides.get(c.id);
+      if (c.replace) {
+        dataOverrides.set(c.id, { data: c.data, replace: true });
+      } else if (prev?.replace) {
+        dataOverrides.set(c.id, {
+          data: { ...(prev.data as Record<string, unknown>), ...(c.data as Record<string, unknown>) },
+          replace: true,
+        });
+      } else {
+        dataOverrides.set(c.id, {
+          data: { ...(prev?.data as Record<string, unknown>), ...(c.data as Record<string, unknown>) },
+          replace: false,
+        });
+      }
+      return { ...c, data: {} };
+    }
+    return c;
+  });
+
+  const cleanNodes = nodes.map(sanitizeNodeForWasm);
+  const result = getWasm().applyNodeChanges(cleanChanges, cleanNodes) as NodeType[];
+
+  return result.map((node) => {
+    const base = baseExtras.get(node.id);
+    const over = itemExtras.get(node.id);
+    const hydrated: Record<string, unknown> = { ...node };
+    for (const field of ['style', 'domAttributes'] as const) {
+      if (over && field in over) {
+        hydrated[field] = over[field];
+      } else if (base && field in base) {
+        hydrated[field] = base[field];
+      }
+    }
+    const dataOv = dataOverrides.get(node.id);
+    const sourceData = over && 'data' in over ? over.data : base?.data;
+    if (dataOv) {
+      hydrated.data = dataOv.replace
+        ? dataOv.data
+        : { ...(sourceData as Record<string, unknown>), ...(dataOv.data as Record<string, unknown>) };
+    } else if (sourceData !== undefined) {
+      hydrated.data = sourceData;
+    }
+    return hydrated as NodeType;
+  });
 }
 
 export function applyEdgeChanges<EdgeType extends EdgeBase = EdgeBase>(
@@ -145,7 +251,69 @@ export function applyEdgeChanges<EdgeType extends EdgeBase = EdgeBase>(
   if (!changes.length) {
     return edges;
   }
-  return getWasm().applyEdgeChanges(changes, edges) as EdgeType[];
+
+  const baseExtras = new Map<string, Record<string, unknown>>();
+  for (const e of edges) {
+    baseExtras.set(e.id, e as unknown as Record<string, unknown>);
+  }
+
+  const itemExtras = new Map<string, Record<string, unknown>>();
+  const dataOverrides = new Map<string, { data: unknown; replace: boolean }>();
+
+  const cleanChanges = changes.map((c) => {
+    if (c.type === 'add' || c.type === 'replace') {
+      itemExtras.set(c.item.id, c.item as unknown as Record<string, unknown>);
+      return { ...c, item: stripEdgeForWasm(c.item) };
+    }
+    if (c.type === 'update') {
+      itemExtras.set(c.id, { ...(itemExtras.get(c.id) ?? {}), ...(c.item as unknown as Record<string, unknown>) });
+      return { ...c, item: stripExtraKeys(c.item as unknown as Record<string, unknown>) };
+    }
+    if (c.type === 'data') {
+      const prev = dataOverrides.get(c.id);
+      if (c.replace) {
+        dataOverrides.set(c.id, { data: c.data, replace: true });
+      } else if (prev?.replace) {
+        dataOverrides.set(c.id, {
+          data: { ...(prev.data as Record<string, unknown>), ...(c.data as Record<string, unknown>) },
+          replace: true,
+        });
+      } else {
+        dataOverrides.set(c.id, {
+          data: { ...(prev?.data as Record<string, unknown>), ...(c.data as Record<string, unknown>) },
+          replace: false,
+        });
+      }
+      return { ...c, data: {} };
+    }
+    return c;
+  });
+
+  const cleanEdges = edges.map(sanitizeEdgeForWasm);
+  const result = getWasm().applyEdgeChanges(cleanChanges, cleanEdges) as EdgeType[];
+
+  return result.map((edge) => {
+    const base = baseExtras.get(edge.id);
+    const over = itemExtras.get(edge.id);
+    const hydrated: Record<string, unknown> = { ...edge };
+    for (const field of ['label', 'labelStyle', 'labelBgStyle', 'style', 'domAttributes'] as const) {
+      if (over && field in over) {
+        hydrated[field] = over[field];
+      } else if (base && field in base) {
+        hydrated[field] = base[field];
+      }
+    }
+    const dataOv = dataOverrides.get(edge.id);
+    const sourceData = over && 'data' in over ? over.data : base?.data;
+    if (dataOv) {
+      hydrated.data = dataOv.replace
+        ? dataOv.data
+        : { ...(sourceData as Record<string, unknown>), ...(dataOv.data as Record<string, unknown>) };
+    } else if (sourceData !== undefined) {
+      hydrated.data = sourceData;
+    }
+    return hydrated as EdgeType;
+  });
 }
 
 export class Changeset<

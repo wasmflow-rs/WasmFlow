@@ -358,6 +358,73 @@ function buildConnectionLookup(edges: Edge[]): Map<string, Map<string, NodeConne
   return lookup;
 }
 
+function toEngineNode(n: Node): Record<string, unknown> {
+  return stripUndefined({
+    id: n.id,
+    position: n.position,
+    type: n.type,
+    measured: n.measured,
+    width: n.width,
+    height: n.height,
+    initialWidth: n.initialWidth,
+    initialHeight: n.initialHeight,
+    parentId: n.parentId,
+    extent: n.extent,
+    expandParent: n.expandParent,
+    origin: n.origin,
+    zIndex: n.zIndex,
+    selected: n.selected,
+    dragging: n.dragging,
+    draggable: n.draggable,
+    selectable: n.selectable,
+    connectable: n.connectable,
+    deletable: n.deletable,
+    hidden: n.hidden,
+    dragHandle: n.dragHandle,
+    sourcePosition: n.sourcePosition,
+    targetPosition: n.targetPosition,
+    className: n.className,
+    ariaLabel: n.ariaLabel,
+    data: {},
+  });
+}
+
+function toEngineEdge(e: Edge): Record<string, unknown> {
+  return stripUndefined({
+    id: e.id,
+    source: e.source,
+    target: e.target,
+    sourceHandle: e.sourceHandle,
+    targetHandle: e.targetHandle,
+    type: e.type,
+    animated: e.animated,
+    hidden: e.hidden,
+    deletable: e.deletable,
+    selectable: e.selectable,
+    selected: e.selected,
+    zIndex: e.zIndex,
+    ariaLabel: e.ariaLabel,
+    interactionWidth: e.interactionWidth,
+    markerStart: e.markerStart,
+    markerEnd: e.markerEnd,
+    reconnectable: e.reconnectable,
+    className: e.className,
+  });
+}
+
+function hydrateInternalNode<NodeType extends Node>(
+  inNode: InternalNode<NodeType>,
+  userNode: NodeType | undefined,
+): InternalNode<NodeType> {
+  if (userNode) {
+    inNode.data = userNode.data;
+    inNode.style = userNode.style;
+    inNode.className = userNode.className;
+    inNode.internals.userNode = userNode;
+  }
+  return inNode;
+}
+
 function stripUndefined<T extends Record<string, unknown>>(obj: T): Partial<T> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(obj)) {
@@ -560,7 +627,7 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
     for (const n of nodes) {
       userNodeMap.set(n.id, n);
     }
-    const adopt = this.engine.setNodes(nodes) as {
+    const adopt = this.engine.setNodes(nodes.map(toEngineNode)) as {
       nodesInitialized: boolean;
       hasSelectedNodes: boolean;
       updatedNodes: string[];
@@ -568,10 +635,9 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
     const rawInternalNodes = this.engine.getInternalNodes() as InternalNode<NodeType>[];
     const nodeLookup = new Map<string, InternalNode<NodeType>>();
     const internalNodes = rawInternalNodes.map((inNode) => {
-      const userNode = userNodeMap.get(inNode.id);
-      inNode.internals.userNode = userNode;
-      nodeLookup.set(inNode.id, inNode);
-      return inNode;
+      const hydrated = hydrateInternalNode(inNode, userNodeMap.get(inNode.id));
+      nodeLookup.set(hydrated.id, hydrated);
+      return hydrated;
     });
 
     const changedIds = new Set<string>();
@@ -625,8 +691,8 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
     const opts = this.optionsStore.getState();
     const defaults = opts.defaultEdgeOptions;
     const normalized = defaults
-      ? edges.map((e) => ({ ...defaults, ...e }))
-      : edges;
+      ? edges.map((e) => toEngineEdge({ ...defaults, ...e } as Edge))
+      : edges.map(toEngineEdge);
     this.engine.setEdges(normalized);
     const edgeLookup = new Map<string, EdgeType>();
     for (const e of edges) {
@@ -764,9 +830,9 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
     const rawInternalNodes = this.engine.getInternalNodes() as InternalNode<NodeType>[];
     const nodeLookup = new Map<string, InternalNode<NodeType>>();
     const internalNodes = rawInternalNodes.map((inNode) => {
-      inNode.internals.userNode = userNodeMap.get(inNode.id);
-      nodeLookup.set(inNode.id, inNode);
-      return inNode;
+      const hydrated = hydrateInternalNode(inNode, userNodeMap.get(inNode.id));
+      nodeLookup.set(hydrated.id, hydrated);
+      return hydrated;
     });
 
     const changedIds = new Set<string>(items.map((item) => item.id));
@@ -1029,8 +1095,10 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
       (params.edges ?? []).map((e) => e.id),
     ) as { nodes: NodeType[]; edges: EdgeType[] };
 
-    let nodesToDelete = res.nodes;
-    let edgesToDelete = res.edges;
+    const userNodeMap = new Map(this.nodesStore.getState().nodes.map((n) => [n.id, n]));
+    const userEdgeMap = new Map(this.edgesStore.getState().edges.map((e) => [e.id, e]));
+    let nodesToDelete = res.nodes.map((n) => userNodeMap.get(n.id) ?? n);
+    let edgesToDelete = res.edges.map((e) => userEdgeMap.get(e.id) ?? e);
 
     if (opts.onBeforeDelete && (nodesToDelete.length || edgesToDelete.length)) {
       const decision = await opts.onBeforeDelete({ nodes: nodesToDelete, edges: edgesToDelete });

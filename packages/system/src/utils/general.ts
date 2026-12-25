@@ -15,6 +15,7 @@ import type {
 } from '../types';
 import { getWasm } from '../wasm';
 import { defaultAriaLabelConfig } from './constants';
+import { sanitizeInternalNodeForWasm, sanitizeNodeForWasm } from './wasm-sanitize';
 
 export const clamp = (val: number, min = 0, max = 1): number => Math.min(Math.max(val, min), max);
 
@@ -47,7 +48,11 @@ export function clampPositionToParent<NodeType extends NodeBase>(
   childDimensions: Dimensions,
   parent: InternalNodeBase<NodeType>,
 ): XYPosition {
-  return getWasm().clampPositionToParent(childPosition, childDimensions, parent) as XYPosition;
+  return getWasm().clampPositionToParent(
+    childPosition,
+    childDimensions,
+    sanitizeInternalNodeForWasm(parent),
+  ) as XYPosition;
 }
 
 export const getBoundsOfBoxes = (box1: Box, box2: Box): Box =>
@@ -91,7 +96,7 @@ export function getNodeDimensions(node: {
 }
 
 export function nodeHasDimensions<NodeType extends NodeBase = NodeBase>(node: NodeType): boolean {
-  return getWasm().nodeHasDimensions(node);
+  return getWasm().nodeHasDimensions(sanitizeNodeForWasm(node));
 }
 
 export const nodeToRect = (node: InternalNodeBase | NodeBase, nodeOrigin: NodeOrigin = [0, 0]): Rect => {
@@ -99,7 +104,7 @@ export const nodeToRect = (node: InternalNodeBase | NodeBase, nodeOrigin: NodeOr
     const dims = getNodeDimensions(node);
     return { x: node.internals.positionAbsolute.x, y: node.internals.positionAbsolute.y, ...dims };
   }
-  return getWasm().nodeToRect(node, nodeOrigin) as Rect;
+  return getWasm().nodeToRect(sanitizeNodeForWasm(node), nodeOrigin) as Rect;
 };
 
 export const nodeToBox = (node: InternalNodeBase | NodeBase, nodeOrigin: NodeOrigin = [0, 0]): Box => {
@@ -108,7 +113,7 @@ export const nodeToBox = (node: InternalNodeBase | NodeBase, nodeOrigin: NodeOri
     const dims = getNodeDimensions(node);
     return { x, y, x2: x + dims.width, y2: y + dims.height };
   }
-  return getWasm().nodeToBox(node, nodeOrigin) as Box;
+  return getWasm().nodeToBox(sanitizeNodeForWasm(node), nodeOrigin) as Box;
 };
 
 export function evaluateAbsolutePosition(
@@ -118,7 +123,7 @@ export function evaluateAbsolutePosition(
   nodeLookup: NodeLookup,
   nodeOrigin: NodeOrigin,
 ): XYPosition {
-  const nodesArray = Array.from(nodeLookup.values());
+  const nodesArray = Array.from(nodeLookup.values()).map(sanitizeInternalNodeForWasm);
   return getWasm().evaluateAbsolutePosition(
     position,
     { width: dimensions.width ?? 0, height: dimensions.height ?? 0 },
