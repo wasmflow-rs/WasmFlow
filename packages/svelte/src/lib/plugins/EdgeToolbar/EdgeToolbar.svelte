@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getEdgeToolbarTransform } from '@wasmflow/system';
-  import { portal } from '../../actions/portal/index.js';
+  import { createPortalAttachment } from '../../actions/portal/index.js';
   import { getEdgeIdContext, useSvelteFlowStore } from '../../store/index.js';
   import { mergeStyles } from '../../utils/index.js';
   import type { EdgeToolbarProps } from './types.js';
@@ -52,7 +52,7 @@
 
 {#if active}
   <div
-    use:portal={'edge-labels'}
+    {@attach createPortalAttachment(store, 'edge-labels')}
     class={['wasm-flow__edge-toolbar', 'nodrag', 'nopan', className]}
     style={toolbarStyle}
     data-id={resolvedEdgeId}

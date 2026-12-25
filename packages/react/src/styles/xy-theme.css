@@ -1,0 +1,12 @@
+@import "./base.css";
+@import "@wasmflow/system/styles/xy-theme.css";
+
+:root,
+.wasm-flow {
+  --xy-theme-primary: #ff0073;
+  --xy-theme-selected: #f57dbd;
+}
+
+.wasm-flow__edge-textbg {
+  fill: var(--xy-edge-label-background-color, var(--xy-edge-label-background-color-default));
+}

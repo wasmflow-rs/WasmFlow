@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { portal } from '../../actions/portal/index.js';
+  import { createPortalAttachment } from '../../actions/portal/index.js';
   import { getEdgeIdContext, useSvelteFlowStore } from '../../store/index.js';
   import { mergeStyles } from '../../utils/index.js';
   import type { EdgeLabelProps } from './types.js';
@@ -41,7 +41,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
-  use:portal={'edge-labels'}
+  {@attach createPortalAttachment(store, 'edge-labels')}
   class={['wasm-flow__edge-label', 'nodrag', 'nopan', className]}
   style={labelStyle}
   tabindex={selectEdgeOnClick ? 0 : undefined}

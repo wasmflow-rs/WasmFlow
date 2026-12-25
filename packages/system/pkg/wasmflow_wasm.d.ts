@@ -333,6 +333,11 @@ export function getEdgeCenter(source_x: number, source_y: number, target_x: numb
 export function getEdgeId(source: string, source_handle: string | null | undefined, target: string, target_handle?: string | null): string;
 
 /**
+ * Resolves edge endpoint coordinates between two internal nodes, with optional diagnostic.
+ */
+export function getEdgePosition(edge_id: string, source_node: any, source_handle_id: string | null | undefined, target_node: any, target_handle_id: string | null | undefined, connection_mode: any): any;
+
+/**
  * Computes CSS transform string for an `EdgeToolbar`.
  */
 export function getEdgeToolbarTransform(x: number, y: number, zoom: number, align_x: any, align_y: any): string;
@@ -346,6 +351,11 @@ export function getElementsToRemove(node_ids: any, edge_ids: any, nodes: any, ed
  * Computes elevated z-index for an edge.
  */
 export function getElevatedEdgeZIndex(source_node: any, target_node: any, selected: boolean, z_index: number, elevate_on_select: boolean, z_index_mode: any): number;
+
+/**
+ * Computes the flow-space attachment point (or center) of a handle on an internal node.
+ */
+export function getHandlePosition(node: any, handle: any, fallback_position: any, center?: boolean | null): any;
 
 /**
  * Returns incomer nodes for `node_id`.
@@ -428,6 +438,11 @@ export function handleExpandParent(children: any, nodes: any, parents: any, node
 export function init_panic_hook(): void;
 
 /**
+ * Returns `true` when the bounding box spanning `source_node` and `target_node` overlaps the viewport.
+ */
+export function isEdgeVisible(source_node: any, target_node: any, width: number, height: number, transform: any): boolean;
+
+/**
  * Returns `true` when `overlapping_area` covers the full non-zero area of `rect`.
  */
 export function isRectFullyOverlapped(overlapping_area: number, rect: any): boolean;
@@ -496,9 +511,11 @@ export interface InitOutput {
     readonly getDimensionsAfterResize: (a: any, b: any, c: any, d: any, e: number, f: any, g: any, h: any) => [number, number, number];
     readonly getEdgeCenter: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly getEdgeId: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
+    readonly getEdgePosition: (a: number, b: number, c: any, d: number, e: number, f: any, g: number, h: number, i: any) => [number, number, number];
     readonly getEdgeToolbarTransform: (a: number, b: number, c: number, d: any, e: any) => [number, number, number, number];
     readonly getElementsToRemove: (a: any, b: any, c: any, d: any) => [number, number, number];
     readonly getElevatedEdgeZIndex: (a: any, b: any, c: number, d: number, e: number, f: any) => [number, number, number];
+    readonly getHandlePosition: (a: any, b: any, c: any, d: number) => [number, number, number];
     readonly getIncomers: (a: number, b: number, c: any, d: any) => [number, number, number];
     readonly getMarkerId: (a: any, b: number, c: number) => [number, number, number, number];
     readonly getNodeDimensions: (a: any) => [number, number, number];
@@ -515,6 +532,7 @@ export interface InitOutput {
     readonly getViewportForBounds: (a: any, b: number, c: number, d: number, e: number, f: any) => [number, number, number];
     readonly handleExpandParent: (a: any, b: any, c: any, d: any) => [number, number, number];
     readonly init_panic_hook: () => void;
+    readonly isEdgeVisible: (a: any, b: any, c: number, d: number, e: any) => [number, number, number];
     readonly isRectFullyOverlapped: (a: number, b: any) => [number, number, number];
     readonly nodeHasDimensions: (a: any) => [number, number, number];
     readonly nodeToBox: (a: any, b: any) => [number, number, number];

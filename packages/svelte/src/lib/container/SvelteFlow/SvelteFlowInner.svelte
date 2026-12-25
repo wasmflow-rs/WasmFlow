@@ -149,8 +149,10 @@
   let resolvedColorMode = $state<'light' | 'dark'>('light');
   let fitViewDone = false;
   let initCalled = false;
-  let lastNodesRef: Node[] | null = null;
-  let lastEdgesRef: Edge[] | null = null;
+  let lastPropNodes: Node[] | null = null;
+  let lastStoreNodes: Node[] | null = null;
+  let lastPropEdges: Edge[] | null = null;
+  let lastStoreEdges: Edge[] | null = null;
 
   // Color mode resolution (supports forceColorMode and colorMode='system')
   $effect(() => {
@@ -366,33 +368,45 @@
     });
   });
 
-  // Sync nodes prop -> store (and bindable back)
+  // Sync nodes prop -> store
   $effect(() => {
-    if (nodes !== lastNodesRef) {
-      lastNodesRef = nodes;
-      store.setNodes(nodes);
+    const current = nodes;
+    if (current !== lastPropNodes) {
+      lastPropNodes = current;
+      untrack(() => {
+        store.setNodes(current);
+        lastStoreNodes = store.nodes;
+      });
     }
   });
+  // Sync store -> bindable nodes prop
   $effect(() => {
     const storeNodes = store.nodes;
-    if (storeNodes !== lastNodesRef) {
-      lastNodesRef = storeNodes;
+    if (storeNodes !== lastStoreNodes) {
+      lastStoreNodes = storeNodes;
       nodes = storeNodes;
+      lastPropNodes = untrack(() => nodes);
     }
   });
 
-  // Sync edges prop -> store (and bindable back)
+  // Sync edges prop -> store
   $effect(() => {
-    if (edges !== lastEdgesRef) {
-      lastEdgesRef = edges;
-      store.setEdges(edges);
+    const current = edges;
+    if (current !== lastPropEdges) {
+      lastPropEdges = current;
+      untrack(() => {
+        store.setEdges(current);
+        lastStoreEdges = store.edges;
+      });
     }
   });
+  // Sync store -> bindable edges prop
   $effect(() => {
     const storeEdges = store.edges;
-    if (storeEdges !== lastEdgesRef) {
-      lastEdgesRef = storeEdges;
+    if (storeEdges !== lastStoreEdges) {
+      lastStoreEdges = storeEdges;
       edges = storeEdges;
+      lastPropEdges = untrack(() => edges);
     }
   });
 

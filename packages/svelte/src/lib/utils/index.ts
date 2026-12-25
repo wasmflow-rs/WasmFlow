@@ -1,4 +1,4 @@
-import { isEdgeBase, isNodeBase } from '@wasmflow/system';
+import { isEdgeBase, isNodeBase, type XYPosition } from '@wasmflow/system';
 import type { Edge } from '../types/edges.js';
 import type { Node } from '../types/nodes.js';
 
@@ -14,6 +14,17 @@ export function isNode<NodeType extends Node = Node>(element: unknown): element 
 export function isEdge<EdgeType extends Edge = Edge>(element: unknown): element is EdgeType {
   return isEdgeBase(element);
 }
+
+export function toPxString(value: number | undefined): string | undefined {
+  return value === undefined ? undefined : `${value}px`;
+}
+
+export const arrowKeyDiffs: Record<string, XYPosition> = {
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+};
 
 export function areConnectionMapsEqual(
   a: Map<string, { edgeId: string }>,

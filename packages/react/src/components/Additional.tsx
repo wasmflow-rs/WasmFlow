@@ -13,6 +13,7 @@ export {
   MiniMapNode,
   type MiniMapProps,
   type MiniMapNodeProps,
+  type MiniMapNodes,
   type GetMiniMapNodeAttribute,
 } from './MiniMap';
 
@@ -118,11 +119,13 @@ export const Background = memo(function Background({
   );
 });
 
+export type ControlButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement>;
+
 export function ControlButton({
   className,
   children,
   ...rest
-}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+}: ControlButtonProps) {
   return (
     <button
       type="button"
@@ -148,6 +151,8 @@ export type ControlsProps = {
   onInteractiveChange?: (interactive: boolean) => void;
   children?: React.ReactNode;
 };
+
+export type ControlProps = ControlsProps;
 
 export const Controls = memo(function Controls({
   showZoom = true,

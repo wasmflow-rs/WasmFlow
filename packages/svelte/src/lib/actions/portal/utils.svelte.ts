@@ -1,6 +1,7 @@
 export function hideOnSSR(): { value: boolean } {
-  let hide = $state(typeof window === 'undefined');
-  if (hide) {
+  const isSSR = typeof window === 'undefined';
+  let hide = $state(isSSR);
+  if (isSSR) {
     const destroyEffect = $effect.root(() => {
       $effect(() => {
         hide = false;

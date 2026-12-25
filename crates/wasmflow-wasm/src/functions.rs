@@ -10,18 +10,19 @@ use wasmflow_core::{
     evaluate_absolute_position_in_slice, get_bezier_edge_center, get_bezier_path,
     get_bounds_of_boxes, get_bounds_of_rects, get_connected_edges, get_connection_lookup_key,
     get_connection_status, get_control_direction, get_dimensions_after_resize, get_edge_center,
-    get_edge_id, get_edge_toolbar_transform, get_elements_to_remove, get_elevated_edge_z_index,
-    get_incomers, get_marker_id, get_node_dimensions, get_node_position_with_origin,
-    get_node_toolbar_transform, get_nodes_bounds, get_outgoers, get_overlapping_area,
-    get_rects_overlapping_area, get_simple_bezier_path, get_smooth_step_path, get_step_path,
-    get_straight_path, get_viewport_for_bounds, handle_expand_parent_from_slices,
+    get_edge_id, get_edge_position, get_edge_toolbar_transform, get_elements_to_remove,
+    get_elevated_edge_z_index, get_handle_position, get_incomers, get_marker_id,
+    get_node_dimensions, get_node_position_with_origin, get_node_toolbar_transform,
+    get_nodes_bounds, get_outgoers, get_overlapping_area, get_rects_overlapping_area,
+    get_simple_bezier_path, get_smooth_step_path, get_step_path, get_straight_path,
+    get_viewport_for_bounds, handle_expand_parent_from_slices, is_edge_visible,
     is_rect_fully_overlapped, node_has_dimensions, node_to_box, node_to_rect,
     point_to_renderer_point, reconnect_edge_checked, rect_to_box, renderer_point_to_point,
-    snap_position, Align, Box2D, Connection, ControlPosition, CoordinateExtent, Diagnostic,
-    Dimensions, Edge, EdgeChange, EdgeMarkerType, EdgeToolbarAlignX, EdgeToolbarAlignY, HandleType,
-    InternalNode, Node, NodeChange, NodeOrigin, Padding, ParentExpandChild, Position, Rect,
-    ResizeBoundaries, ResizeStartValues, SmoothStepParams, SnapGrid, Transform, Viewport,
-    XYPosition, ZIndexMode,
+    snap_position, Align, Box2D, Connection, ConnectionMode, ControlPosition, CoordinateExtent,
+    Diagnostic, Dimensions, Edge, EdgeChange, EdgeMarkerType, EdgePosition, EdgeToolbarAlignX,
+    EdgeToolbarAlignY, HandleBounds, HandleType, InternalNode, Node, NodeChange, NodeOrigin,
+    Padding, ParentExpandChild, Position, Rect, ResizeBoundaries, ResizeStartValues,
+    SmoothStepParams, SnapGrid, Transform, Viewport, XYPosition, ZIndexMode,
 };
 
 #[derive(Serialize)]
@@ -35,6 +36,12 @@ struct ListWithDiagnostic<T> {
 struct RemovedElements {
     nodes: Vec<Node>,
     edges: Vec<Edge>,
+}
+
+#[derive(Serialize)]
+struct EdgePositionWithDiagnostic {
+    position: Option<EdgePosition>,
+    diagnostic: Option<Diagnostic>,
 }
 
 /// Computes a cubic bezier SVG path and label center.
@@ -701,4 +708,65 @@ pub fn js_get_connection_lookup_key(
 #[wasm_bindgen(js_name = getConnectionStatus)]
 pub fn js_get_connection_status(is_valid: Option<bool>) -> Result<JsValue, JsValue> {
     to_js(&get_connection_status(is_valid))
+}
+
+/// Computes the flow-space attachment point (or center) of a handle on an internal node.
+#[wasm_bindgen(js_name = getHandlePosition)]
+pub fn js_get_handle_position(
+    node: JsValue,
+    handle: JsValue,
+    fallback_position: JsValue,
+    center: Option<bool>,
+) -> Result<JsValue, JsValue> {
+    let n: InternalNode = from_js(node)?;
+    let h: Option<HandleBounds> = from_js_opt(handle)?;
+    let fallback: Position = from_js_opt(fallback_position)?.unwrap_or(Position::Left);
+    to_js(&get_handle_position(
+        &n,
+        h.as_ref(),
+        fallback,
+        center.unwrap_or(false),
+    ))
+}
+
+/// Resolves edge endpoint coordinates between two internal nodes, with optional diagnostic.
+#[wasm_bindgen(js_name = getEdgePosition)]
+pub fn js_get_edge_position(
+    edge_id: &str,
+    source_node: JsValue,
+    source_handle_id: Option<String>,
+    target_node: JsValue,
+    target_handle_id: Option<String>,
+    connection_mode: JsValue,
+) -> Result<JsValue, JsValue> {
+    let src: InternalNode = from_js(source_node)?;
+    let tgt: InternalNode = from_js(target_node)?;
+    let mode: ConnectionMode = from_js_opt(connection_mode)?.unwrap_or(ConnectionMode::Strict);
+    let (position, diagnostic) = get_edge_position(
+        edge_id,
+        &src,
+        source_handle_id.as_deref(),
+        &tgt,
+        target_handle_id.as_deref(),
+        mode,
+    );
+    to_js(&EdgePositionWithDiagnostic {
+        position,
+        diagnostic,
+    })
+}
+
+/// Returns `true` when the bounding box spanning `source_node` and `target_node` overlaps the viewport.
+#[wasm_bindgen(js_name = isEdgeVisible)]
+pub fn js_is_edge_visible(
+    source_node: JsValue,
+    target_node: JsValue,
+    width: f64,
+    height: f64,
+    transform: JsValue,
+) -> Result<bool, JsValue> {
+    let src: InternalNode = from_js(source_node)?;
+    let tgt: InternalNode = from_js(target_node)?;
+    let tr: Transform = from_js(transform)?;
+    Ok(is_edge_visible(&src, &tgt, width, height, tr))
 }

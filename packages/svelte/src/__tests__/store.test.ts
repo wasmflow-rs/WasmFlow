@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   addEdge,
+  arrowKeyDiffs,
   createSvelteFlowStore,
   getBezierPath,
   getConnectedEdges,
@@ -17,6 +18,7 @@ import {
   getStepPath,
   getStraightPath,
   getViewportForBounds,
+  hideOnSSR,
   initWasmSync,
   isEdge,
   isModifierReleased,
@@ -28,6 +30,7 @@ import {
   shallowElementData,
   toEngineEdge,
   toEngineNode,
+  toPxString,
   type Edge,
   type Node,
 } from '../lib/index.js';
@@ -208,5 +211,16 @@ describe('@wasmflow/svelte store lifecycle & WASM integration', () => {
     expect(getOutgoers(toEngineNode(n1), [toEngineNode(n1), toEngineNode(n2)], [toEngineEdge(e1)])).toHaveLength(1);
     expect(getIncomers(toEngineNode(n2), [toEngineNode(n1), toEngineNode(n2)], [toEngineEdge(e1)])).toHaveLength(1);
     expect(getConnectedEdges([toEngineNode(n1)], [toEngineEdge(e1)])).toHaveLength(1);
+
+    // Gap parity utilities
+    expect(toPxString(undefined)).toBeUndefined();
+    expect(toPxString(24)).toBe('24px');
+    expect(arrowKeyDiffs).toEqual({
+      ArrowUp: { x: 0, y: -1 },
+      ArrowDown: { x: 0, y: 1 },
+      ArrowLeft: { x: -1, y: 0 },
+      ArrowRight: { x: 1, y: 0 },
+    });
+    expect(hideOnSSR().value).toBe(false);
   });
 });

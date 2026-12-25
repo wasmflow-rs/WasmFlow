@@ -252,33 +252,51 @@ export type Connection = {
 
 export type NodeConnection = Connection & { edgeId: string };
 
+export type ConnectionInProgress<NodeType extends InternalNodeBase = InternalNodeBase> = {
+  inProgress: true;
+  isValid: boolean | null;
+  from: XYPosition;
+  fromHandle: HandleBounds;
+  fromPosition: Position;
+  fromNode: NodeType;
+  to: XYPosition;
+  toHandle: HandleBounds | null;
+  toPosition: Position;
+  toNode: NodeType | null;
+  pointer: XYPosition;
+};
+
+export type NoConnection = {
+  inProgress: false;
+  isValid: null;
+  from: null;
+  fromHandle: null;
+  fromPosition: null;
+  fromNode: null;
+  to: null;
+  toHandle: null;
+  toPosition: null;
+  toNode: null;
+  pointer: null;
+};
+
+export const initialConnection: NoConnection = {
+  inProgress: false,
+  isValid: null,
+  from: null,
+  fromHandle: null,
+  fromPosition: null,
+  fromNode: null,
+  to: null,
+  toHandle: null,
+  toPosition: null,
+  toNode: null,
+  pointer: null,
+};
+
 export type ConnectionState<NodeType extends InternalNodeBase = InternalNodeBase> =
-  | {
-      inProgress: true;
-      isValid: boolean | null;
-      from: XYPosition;
-      fromHandle: HandleBounds;
-      fromPosition: Position;
-      fromNode: NodeType;
-      to: XYPosition;
-      toHandle: HandleBounds | null;
-      toPosition: Position;
-      toNode: NodeType | null;
-      pointer: XYPosition;
-    }
-  | {
-      inProgress: false;
-      isValid: null;
-      from: null;
-      fromHandle: null;
-      fromPosition: null;
-      fromNode: null;
-      to: null;
-      toHandle: null;
-      toPosition: null;
-      toNode: null;
-      pointer: null;
-    };
+  | ConnectionInProgress<NodeType>
+  | NoConnection;
 
 export type FinalConnectionState<NodeType extends InternalNodeBase = InternalNodeBase> = Omit<
   ConnectionState<NodeType>,
@@ -437,6 +455,14 @@ export type ControlPosition =
 export type ControlLinePosition = 'top' | 'right' | 'bottom' | 'left';
 export type ResizeControlDirection = 'horizontal' | 'vertical';
 
+export const XY_RESIZER_HANDLE_POSITIONS: ControlPosition[] = [
+  'top-left',
+  'top-right',
+  'bottom-left',
+  'bottom-right',
+];
+export const XY_RESIZER_LINE_POSITIONS: ControlLinePosition[] = ['top', 'right', 'bottom', 'left'];
+
 export enum ResizeControlVariant {
   Handle = 'handle',
   Line = 'line',
@@ -552,4 +578,170 @@ export type AriaLabelConfig = {
   'controls.interactive.ariaLabel': string;
   'minimap.ariaLabel': string;
   'handle.ariaLabel': string;
+};
+
+export type DefaultEdgeOptionsBase<EdgeType extends EdgeBase = EdgeBase> = Omit<
+  EdgeType,
+  'id' | 'source' | 'target' | 'sourceHandle' | 'targetHandle' | 'selected'
+>;
+
+export type DistributivePick<T, K extends string> = T extends unknown
+  ? { [P in Extract<keyof T, K>]: T[P] }
+  : never;
+
+export type Optional<T, K extends keyof T> = Pick<Partial<T>, K> & Omit<T, K>;
+
+export type EdgeToolbarBaseProps = {
+  x: number;
+  y: number;
+  isVisible?: boolean;
+  alignX?: EdgeToolbarAlignX;
+  alignY?: EdgeToolbarAlignY;
+};
+
+export type FitBounds = (bounds: Rect, options?: FitBoundsOptions) => Promise<boolean>;
+export type GetViewport = () => Viewport;
+export type GetZoom = () => number;
+export type PanBy = (delta: XYPosition) => Promise<boolean>;
+export type Project = (position: XYPosition) => XYPosition;
+export type SetCenter = (x: number, y: number, options?: SetCenterOptions) => Promise<boolean>;
+export type SetViewport = (viewport: Viewport, options?: ViewportHelperFunctionOptions) => Promise<boolean>;
+export type ZoomInOut = (options?: ViewportHelperFunctionOptions) => Promise<boolean>;
+export type ZoomTo = (zoomLevel: number, options?: ViewportHelperFunctionOptions) => Promise<boolean>;
+
+export type UpdateConnection<NodeType extends InternalNodeBase = InternalNodeBase> = (
+  params: ConnectionState<NodeType>,
+) => void;
+export type UpdateNodeInternals = (nodeId: string | string[]) => void;
+export type UpdateNodePositions<NodeType extends InternalNodeBase = InternalNodeBase> = (
+  dragItems: Map<string, NodeDragItem | NodeType>,
+  dragging?: boolean,
+) => void;
+
+export type HandleProps = {
+  type: HandleType;
+  position: Position;
+  isConnectable?: boolean;
+  isConnectableStart?: boolean;
+  isConnectableEnd?: boolean;
+  isValidConnection?: IsValidConnection;
+  id?: string | null;
+};
+
+export type NodeBounds = XYPosition & {
+  width: number | null;
+  height: number | null;
+};
+
+export type NodeProps<NodeType extends NodeBase = NodeBase> = NodeType extends unknown
+  ? Pick<
+      NodeType,
+      'id' | 'data' | 'width' | 'height' | 'sourcePosition' | 'targetPosition' | 'dragHandle' | 'parentId'
+    > &
+      Required<
+        Pick<NodeType, 'type' | 'dragging' | 'zIndex' | 'selectable' | 'deletable' | 'selected' | 'draggable'>
+      > & {
+        isConnectable: boolean;
+        positionAbsoluteX: number;
+        positionAbsoluteY: number;
+      }
+  : never;
+
+export type OnReconnectStart<EdgeType extends EdgeBase = EdgeBase> = (
+  event: MouseEvent | TouchEvent | PointerEvent,
+  edge: EdgeType,
+  handleType: HandleType,
+) => void;
+
+export type OnReconnectEnd<NodeType extends NodeBase = NodeBase, EdgeType extends EdgeBase = EdgeBase> = (
+  event: MouseEvent | TouchEvent | PointerEvent,
+  edge: EdgeType,
+  handleType: HandleType,
+  connectionState: FinalConnectionState<InternalNodeBase<NodeType>>,
+) => void;
+
+export type UseNodeConnectionsParams = {
+  id?: string;
+  onConnect?: (connections: NodeConnection[]) => void;
+  onDisconnect?: (connections: NodeConnection[]) => void;
+} & (
+  | {
+      handleType: HandleType;
+      handleId?: string;
+    }
+  | { handleType?: HandleType; handleId?: never }
+);
+
+export type OnDraggingChange = (dragging: boolean) => void;
+export type OnPanZoom = (event: MouseEvent | TouchEvent | WheelEvent | null, viewport: Viewport) => void;
+export type OnTransformChange = (transform: Transform) => void;
+
+export type PanZoomParams = {
+  domNode: Element;
+  minZoom: number;
+  maxZoom: number;
+  viewport: Viewport;
+  translateExtent: CoordinateExtent;
+  onDraggingChange: OnDraggingChange;
+  onPanZoomStart?: OnPanZoom;
+  onPanZoom?: OnPanZoom;
+  onPanZoomEnd?: OnPanZoom;
+};
+
+export type PanZoomUpdateOptions = {
+  noWheelClassName: string;
+  noPanClassName: string;
+  onPaneContextMenu?: (event: MouseEvent) => void;
+  preventScrolling: boolean;
+  panActivationKeyPressed?: boolean;
+  panOnScroll: boolean;
+  panOnDrag: boolean | number[];
+  panOnScrollMode: PanOnScrollMode;
+  panOnScrollSpeed: number;
+  userSelectionActive: boolean;
+  zoomOnPinch: boolean;
+  zoomOnScroll: boolean;
+  zoomOnDoubleClick: boolean;
+  zoomActivationKeyPressed: boolean;
+  lib: string;
+  onTransformChange: OnTransformChange;
+  connectionInProgress: boolean;
+  paneDragThreshold: number;
+};
+
+export type DragUpdateParams = {
+  noDragClassName?: string;
+  handleSelector?: string;
+  isSelectable?: boolean;
+  nodeId?: string;
+  domNode: Element;
+};
+
+export type OnDrag<NodeType extends NodeBase = NodeBase> = (
+  event: MouseEvent | TouchEvent | PointerEvent,
+  dragItems: Map<string, NodeDragItem>,
+  node: NodeType,
+  nodes: NodeType[],
+) => void;
+
+export type UseDragEvent = PointerEvent | MouseEvent | TouchEvent;
+
+export type ZoomPanValues = {
+  isZoomingOrPanning: boolean;
+  prevViewport: Viewport;
+  mouseButton: number;
+  timerId: ReturnType<typeof setTimeout> | undefined;
+  panScrollTimeout: ReturnType<typeof setTimeout> | undefined;
+  isPanScrolling: boolean;
+  pointerDrag: {
+    isTouch: boolean;
+    touchId: number | null;
+    startX: number;
+    startY: number;
+    startTransform: Transform;
+    thresholdCrossed: boolean;
+    lastMove: Event | null;
+    moveStarted: boolean;
+    dragging: boolean;
+  } | null;
 };

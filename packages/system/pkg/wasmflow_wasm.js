@@ -1157,6 +1157,38 @@ export function getEdgeId(source, source_handle, target, target_handle) {
 }
 
 /**
+ * Resolves edge endpoint coordinates between two internal nodes, with optional diagnostic.
+ * @param {string} edge_id
+ * @param {any} source_node
+ * @param {string | null | undefined} source_handle_id
+ * @param {any} target_node
+ * @param {string | null | undefined} target_handle_id
+ * @param {any} connection_mode
+ * @returns {any}
+ */
+export function getEdgePosition(edge_id, source_node, source_handle_id, target_node, target_handle_id, connection_mode) {
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passStringToWasm0(edge_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = isLikeNone(source_handle_id) ? 0 : passStringToWasm0(source_handle_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = isLikeNone(target_handle_id) ? 0 : passStringToWasm0(target_handle_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.getEdgePosition(ptr0, len0, source_node, ptr1, len1, target_node, ptr2, len2, connection_mode);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * Computes CSS transform string for an `EdgeToolbar`.
  * @param {number} x
  * @param {number} y
@@ -1216,6 +1248,22 @@ export function getElevatedEdgeZIndex(source_node, target_node, selected, z_inde
         throw takeFromExternrefTable0(ret[1]);
     }
     return ret[0];
+}
+
+/**
+ * Computes the flow-space attachment point (or center) of a handle on an internal node.
+ * @param {any} node
+ * @param {any} handle
+ * @param {any} fallback_position
+ * @param {boolean | null} [center]
+ * @returns {any}
+ */
+export function getHandlePosition(node, handle, fallback_position, center) {
+    const ret = wasm.getHandlePosition(node, handle, fallback_position, isLikeNone(center) ? 0xFFFFFF : center ? 1 : 0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
 }
 
 /**
@@ -1494,6 +1542,23 @@ export function handleExpandParent(children, nodes, parents, node_origin) {
  */
 export function init_panic_hook() {
     wasm.init_panic_hook();
+}
+
+/**
+ * Returns `true` when the bounding box spanning `source_node` and `target_node` overlaps the viewport.
+ * @param {any} source_node
+ * @param {any} target_node
+ * @param {number} width
+ * @param {number} height
+ * @param {any} transform
+ * @returns {boolean}
+ */
+export function isEdgeVisible(source_node, target_node, width, height, transform) {
+    const ret = wasm.isEdgeVisible(source_node, target_node, width, height, transform);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] !== 0;
 }
 
 /**

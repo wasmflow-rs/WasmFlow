@@ -1,33 +1,52 @@
 import {
-  isNodeBase,
+  boxToRect,
+  clamp,
+  getBoundsOfBoxes,
+  getBoundsOfRects,
+  getConnectionLookupKey,
+  handleConnectionChange,
+  hasReliableModifierState as systemHasReliableModifierState,
+  isInternalNodeBase,
+  isModifierKey,
+  isReleasedKeyCode,
+  isReleasedModifierKey,
+  parseKeyCombination,
   pointToRendererPoint,
-  type Box,
-  type ControlLinePosition,
-  type ControlPosition,
+  pressKey,
+  rectToBox,
+  releaseKey,
+  releaseStaleModifierKeys,
+  XY_RESIZER_HANDLE_POSITIONS,
+  XY_RESIZER_LINE_POSITIONS,
   type Dimensions,
   type EdgeBase,
-  type HandleType,
-  type InternalNodeBase,
-  type NodeBase,
+  type ModifierKeyState,
   type NodeConnection,
   type Rect,
   type Transform,
 } from '@wasmflow/system';
 import type { ConnectionLookup, DistributivePick, InternalNode, Node } from '../types';
 
-export const XY_RESIZER_HANDLE_POSITIONS: ControlPosition[] = [
-  'top-left',
-  'top-right',
-  'bottom-left',
-  'bottom-right',
-];
-
-export const XY_RESIZER_LINE_POSITIONS: ControlLinePosition[] = [
-  'top',
-  'right',
-  'bottom',
-  'left',
-];
+export {
+  boxToRect,
+  clamp,
+  getBoundsOfBoxes,
+  getBoundsOfRects,
+  getConnectionLookupKey,
+  handleConnectionChange,
+  isInternalNodeBase,
+  isModifierKey,
+  isReleasedKeyCode,
+  isReleasedModifierKey,
+  parseKeyCombination,
+  pressKey,
+  rectToBox,
+  releaseKey,
+  releaseStaleModifierKeys,
+  XY_RESIZER_HANDLE_POSITIONS,
+  XY_RESIZER_LINE_POSITIONS,
+  type ModifierKeyState,
+};
 
 export function isNumeric(n: unknown): n is number {
   return !Number.isNaN(Number(n)) && Number.isFinite(Number(n));
@@ -35,41 +54,6 @@ export function isNumeric(n: unknown): n is number {
 
 export function isDef<T>(val: T | undefined | null): val is T {
   return val !== undefined && val !== null;
-}
-
-export function clamp(val: number, min = 0, max = 1): number {
-  return Math.min(Math.max(val, min), max);
-}
-
-export function getBoundsOfBoxes(box1: Box, box2: Box): Box {
-  return {
-    x: Math.min(box1.x, box2.x),
-    y: Math.min(box1.y, box2.y),
-    x2: Math.max(box1.x2, box2.x2),
-    y2: Math.max(box1.y2, box2.y2),
-  };
-}
-
-export function rectToBox(rect: Rect): Box {
-  return {
-    x: rect.x,
-    y: rect.y,
-    x2: rect.x + rect.width,
-    y2: rect.y + rect.height,
-  };
-}
-
-export function boxToRect(box: Box): Rect {
-  return {
-    x: box.x,
-    y: box.y,
-    width: box.x2 - box.x,
-    height: box.y2 - box.y,
-  };
-}
-
-export function getBoundsOfRects(rect1: Rect, rect2: Rect): Rect {
-  return boxToRect(getBoundsOfBoxes(rectToBox(rect1), rectToBox(rect2)));
 }
 
 export function getNodeDimensions(node: {
@@ -94,18 +78,6 @@ export function nodeHasDimensions(node: {
 }): boolean {
   const { width, height } = getNodeDimensions(node);
   return width > 0 && height > 0;
-}
-
-export function isInternalNodeBase<NodeType extends NodeBase = NodeBase>(
-  element: unknown,
-): element is InternalNodeBase<NodeType> {
-  return (
-    isNodeBase(element) &&
-    'internals' in element &&
-    typeof (element as InternalNodeBase).internals === 'object' &&
-    (element as InternalNodeBase).internals !== null &&
-    'positionAbsolute' in (element as InternalNodeBase).internals
-  );
 }
 
 export function getNodesInside<NodeType extends Node = Node>(
@@ -145,19 +117,6 @@ export function getNodesInside<NodeType extends Node = Node>(
   }
 
   return result;
-}
-
-export function getConnectionLookupKey(
-  nodeId: string,
-  type?: HandleType | null,
-  handleId?: string | null,
-): string {
-  if (!type) {
-    return nodeId;
-  }
-  return handleId != null && handleId !== ''
-    ? `${nodeId}-${type}-${handleId}`
-    : `${nodeId}-${type}`;
 }
 
 export function buildConnectionLookup(edges: EdgeBase[]): ConnectionLookup {
@@ -222,25 +181,6 @@ export function areConnectionMapsEqual(
   return true;
 }
 
-export function handleConnectionChange(
-  prev: Map<string, NodeConnection>,
-  next: Map<string, NodeConnection>,
-  callback?: (connections: NodeConnection[]) => void,
-): void {
-  if (!callback) {
-    return;
-  }
-  const diff: NodeConnection[] = [];
-  for (const [key, conn] of prev) {
-    if (!next.has(key)) {
-      diff.push(conn);
-    }
-  }
-  if (diff.length > 0) {
-    callback(diff);
-  }
-}
-
 export function getElementsData<T extends { id: string; type?: string; data?: Record<string, unknown> }>(
   ids: string | string[],
   getter: (id: string) => T | undefined,
@@ -285,86 +225,14 @@ export function shallowElementData(a: any, b: any): boolean {
   return a.id === b.id && a.type === b.type && a.data === b.data;
 }
 
-export type ModifierKeyState = {
-  ctrlKey: boolean;
-  metaKey: boolean;
-  shiftKey: boolean;
-  altKey: boolean;
-};
-
-const MODIFIER_KEYS = new Set(['meta', 'control', 'ctrl', 'shift', 'alt']);
-
-export function isModifierKey(key: string): boolean {
-  return MODIFIER_KEYS.has(key.toLowerCase());
-}
-
-export function parseKeyCombination(combo: string): string[] {
-  if (combo === '+') {
-    return ['+'];
-  }
-  return combo.split('+').filter((part) => part.length > 0);
-}
-
-export function pressKey(
-  pressedKeys: Set<string>,
-  keysByCode: Map<string, string>,
-  code: string,
-  key: string,
-): void {
-  const normalized = key.toLowerCase();
-  pressedKeys.add(normalized);
-  if (code) {
-    keysByCode.set(code, normalized);
-  }
-}
-
-export function releaseKey(
-  keysByCode: Map<string, string>,
-  code: string,
-  key: string,
-): string[] {
-  const released = new Set<string>([key.toLowerCase()]);
-  if (code && keysByCode.has(code)) {
-    released.add(keysByCode.get(code)!);
-    keysByCode.delete(code);
-  }
-  return Array.from(released);
-}
-
-export function hasReliableModifierState(event: Event): event is (PointerEvent | WheelEvent | KeyboardEvent) {
-  return 'ctrlKey' in event && 'metaKey' in event && 'shiftKey' in event && 'altKey' in event;
-}
-
-export function isReleasedModifierKey(key: string, state: ModifierKeyState): boolean {
-  switch (key.toLowerCase()) {
-    case 'meta':
-      return !state.metaKey;
-    case 'control':
-    case 'ctrl':
-      return !state.ctrlKey;
-    case 'shift':
-      return !state.shiftKey;
-    case 'alt':
-      return !state.altKey;
-    default:
-      return false;
-  }
-}
-
-export function releaseStaleModifierKeys(pressedKeys: Set<string>, state: ModifierKeyState): boolean {
-  let released = false;
-  for (const key of Array.from(pressedKeys)) {
-    if (isModifierKey(key) && isReleasedModifierKey(key, state)) {
-      pressedKeys.delete(key);
-      released = true;
-    }
-  }
-  return released;
-}
-
-export function isReleasedKeyCode(filter: string | string[], state: ModifierKeyState): boolean {
-  const list = Array.isArray(filter) ? filter : [filter];
-  return list.some((entry) =>
-    parseKeyCombination(entry).some((part) => isModifierKey(part) && isReleasedModifierKey(part, state)),
+export function hasReliableModifierState(
+  event: Event,
+): event is PointerEvent | WheelEvent | KeyboardEvent {
+  return (
+    systemHasReliableModifierState(event) &&
+    'ctrlKey' in event &&
+    'metaKey' in event &&
+    'shiftKey' in event &&
+    'altKey' in event
   );
 }

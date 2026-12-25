@@ -1,31 +1,35 @@
-import type {
-  AddEdgeOptions,
-  Align,
-  Connection,
-  ControlPosition,
-  CoordinateExtent,
-  Dimensions,
-  EdgeBase,
-  EdgeMarkerType,
-  EdgePathResult,
-  EdgeToolbarAlignX,
-  EdgeToolbarAlignY,
-  InternalNodeBase,
-  MarkerProps,
-  NodeBase,
-  NodeLookup,
-  NodeOrigin,
-  OnBeforeDeleteBase,
-  Padding,
+import {
   Position,
-  ReconnectEdgeOptions,
-  Rect,
-  ResizeParams,
-  SnapGrid,
-  Transform,
-  Viewport,
-  XYPosition,
-  ZIndexMode,
+  type AddEdgeOptions,
+  type Align,
+  type Connection,
+  type ConnectionMode,
+  type ControlPosition,
+  type CoordinateExtent,
+  type Dimensions,
+  type EdgeBase,
+  type EdgeMarkerType,
+  type EdgePathResult,
+  type EdgePosition,
+  type EdgeToolbarAlignX,
+  type EdgeToolbarAlignY,
+  type HandleBounds,
+  type InternalNodeBase,
+  type MarkerProps,
+  type NodeBase,
+  type NodeLookup,
+  type NodeOrigin,
+  type OnBeforeDeleteBase,
+  type OnError,
+  type Padding,
+  type ReconnectEdgeOptions,
+  type Rect,
+  type ResizeParams,
+  type SnapGrid,
+  type Transform,
+  type Viewport,
+  type XYPosition,
+  type ZIndexMode,
 } from '../types';
 import { getWasm } from '../wasm';
 
@@ -80,6 +84,34 @@ export type GetStraightPathParams = {
   sourceY: number;
   targetX: number;
   targetY: number;
+};
+
+export type GetControlWithCurvatureParams = {
+  pos: Position;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  c: number;
+};
+
+export type GetEdgePositionParams = {
+  id: string;
+  sourceNode: InternalNodeBase;
+  sourceHandle: string | null;
+  targetNode: InternalNodeBase;
+  targetHandle: string | null;
+  connectionMode: ConnectionMode;
+  onError?: OnError;
+};
+
+export type GetEdgeZIndexParams = {
+  sourceNode: InternalNodeBase;
+  targetNode: InternalNodeBase;
+  selected?: boolean;
+  zIndex?: number;
+  elevateOnSelect?: boolean;
+  zIndexMode?: ZIndexMode;
 };
 
 function toTuple(res: EdgePathResult): [string, number, number, number, number] {
@@ -197,21 +229,69 @@ export function getEdgeCenter(params: GetStraightPathParams): [number, number, n
   ];
 }
 
-export function getElevatedEdgeZIndex(params: {
+export function getElevatedEdgeZIndex({
+  sourceNode,
+  targetNode,
+  selected = false,
+  zIndex = 0,
+  elevateOnSelect = false,
+  zIndexMode = 'basic',
+}: GetEdgeZIndexParams): number {
+  return getWasm().getElevatedEdgeZIndex(
+    sanitizeInternalNodeForWasm(sourceNode),
+    sanitizeInternalNodeForWasm(targetNode),
+    selected,
+    zIndex,
+    elevateOnSelect,
+    zIndexMode,
+  );
+}
+
+export function getHandlePosition(
+  node: InternalNodeBase,
+  handle: HandleBounds | null,
+  fallbackPosition: Position = Position.Left,
+  center = false,
+): XYPosition {
+  return getWasm().getHandlePosition(
+    sanitizeInternalNodeForWasm(node),
+    handle ?? undefined,
+    fallbackPosition,
+    center,
+  ) as XYPosition;
+}
+
+export function getEdgePosition(params: GetEdgePositionParams): EdgePosition | null {
+  const res = getWasm().getEdgePosition(
+    params.id,
+    sanitizeInternalNodeForWasm(params.sourceNode),
+    params.sourceHandle ?? undefined,
+    sanitizeInternalNodeForWasm(params.targetNode),
+    params.targetHandle ?? undefined,
+    params.connectionMode,
+  ) as {
+    position?: EdgePosition | null;
+    diagnostic?: { id: string; message: string } | null;
+  };
+  if (res.diagnostic) {
+    params.onError?.(res.diagnostic.id, res.diagnostic.message);
+  }
+  return res.position ?? null;
+}
+
+export function isEdgeVisible(params: {
   sourceNode: InternalNodeBase;
   targetNode: InternalNodeBase;
-  selected?: boolean;
-  zIndex?: number;
-  elevateOnSelect?: boolean;
-  zIndexMode?: ZIndexMode;
-}): number {
-  return getWasm().getElevatedEdgeZIndex(
+  width: number;
+  height: number;
+  transform: Transform;
+}): boolean {
+  return getWasm().isEdgeVisible(
     sanitizeInternalNodeForWasm(params.sourceNode),
     sanitizeInternalNodeForWasm(params.targetNode),
-    params.selected ?? false,
-    params.zIndex ?? 0,
-    params.elevateOnSelect ?? false,
-    params.zIndexMode ?? 'basic',
+    params.width,
+    params.height,
+    params.transform,
   );
 }
 

@@ -1,4 +1,6 @@
-import type { EdgeToolbarAlignX, EdgeToolbarAlignY } from '@wasmflow/system';
+import type { EdgeToolbarAlignX, EdgeToolbarAlignY, EdgeToolbarBaseProps } from '@wasmflow/system';
+
+export type { EdgeToolbarBaseProps };
 
 export interface EdgeToolbarProps {
   edgeId: string;

@@ -4,6 +4,9 @@ import { eventHasSelector } from '../utils/events';
 import { clamp } from '../utils/general';
 import type { WasmFlowEngine } from '../wasm';
 
+export const isLeftClickPan = (panOnDrag: boolean | number[]): boolean =>
+  panOnDrag === true || (Array.isArray(panOnDrag) && panOnDrag.includes(0));
+
 export type WasmPanZoomUpdateOptions = {
   noWheelClassName: string;
   noPanClassName: string;

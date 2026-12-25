@@ -1,4 +1,11 @@
-import type { Dimensions, HandleBounds, HandleType, Position } from '../types';
+import type { Dimensions, HandleBounds, HandleType, Position, SnapGrid, Transform } from '../types';
+
+export type GetPointerPositionParams = {
+  transform: Transform;
+  snapGrid?: SnapGrid;
+  snapToGrid?: boolean;
+  containerBounds: DOMRect | null;
+};
 
 /** Reads rendered layout dimensions of a node element (independent of CSS zoom transform). */
 export function getDimensions(node: HTMLElement): Dimensions {

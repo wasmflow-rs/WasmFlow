@@ -17,3 +17,12 @@ export interface ControlEmits {
   fitView: [];
   interactionChange: [active: boolean];
 }
+
+export interface ControlButtonProps {
+  disabled?: boolean;
+  label?: string;
+}
+
+export interface ControlButtonEmits {
+  click: [event: MouseEvent];
+}

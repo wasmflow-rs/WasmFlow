@@ -25,6 +25,18 @@ export type GetMiniMapNodeAttribute<NodeType extends Node = Node> = (
   node: NodeType,
 ) => string | undefined;
 
+export type MiniMapNodes<NodeType extends Node = Node> = Pick<
+  MiniMapProps<NodeType>,
+  | 'nodeColor'
+  | 'nodeStrokeColor'
+  | 'nodeClassName'
+  | 'nodeBorderRadius'
+  | 'nodeStrokeWidth'
+  | 'nodeComponent'
+> & {
+  onClick?: (event: MouseEvent, nodeId: string) => void;
+};
+
 export type MiniMapProps<NodeType extends Node = Node> = Omit<
   HTMLAttributes<SVGSVGElement>,
   'onClick'

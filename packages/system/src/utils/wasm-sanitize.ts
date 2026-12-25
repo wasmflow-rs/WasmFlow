@@ -27,6 +27,7 @@ const NODE_WASM_KEYS = [
   'extent',
   'expandParent',
   'origin',
+  'handles',
   'zIndex',
   'selected',
   'dragging',

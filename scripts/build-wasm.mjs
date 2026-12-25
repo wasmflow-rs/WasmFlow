@@ -31,13 +31,36 @@ function findWasmBindgen() {
   );
 }
 
+function findCargo() {
+  if (process.env.CARGO && existsSync(process.env.CARGO)) {
+    return process.env.CARGO;
+  }
+
+  const rustupCargo = resolve(homedir(), '.cargo/bin/cargo');
+  if (existsSync(rustupCargo)) {
+    return rustupCargo;
+  }
+
+  return 'cargo';
+}
+
+const cargoBin = findCargo();
+const rustupBinDir = resolve(homedir(), '.cargo/bin');
+const cargoEnv = existsSync(rustupBinDir)
+  ? { ...process.env, PATH: `${rustupBinDir}:${process.env.PATH ?? ''}` }
+  : process.env;
+
 const cargoArgs = ['build', '-p', 'wasmflow-wasm', '--target', 'wasm32-unknown-unknown', '--offline'];
 if (!isDev) {
   cargoArgs.push('--release');
 }
 
-console.log(`[build-wasm] Running: cargo ${cargoArgs.join(' ')}`);
-const cargoResult = spawnSync('cargo', cargoArgs, { cwd: rootDir, stdio: 'inherit' });
+console.log(`[build-wasm] Running: ${cargoBin} ${cargoArgs.join(' ')}`);
+const cargoResult = spawnSync(cargoBin, cargoArgs, {
+  cwd: rootDir,
+  stdio: 'inherit',
+  env: cargoEnv,
+});
 if (cargoResult.status !== 0) {
   process.exit(cargoResult.status ?? 1);
 }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getNodesBounds, getNodeToolbarTransform, Position } from '@wasmflow/system';
-  import { portal } from '../../actions/portal/index.js';
+  import { createPortalAttachment } from '../../actions/portal/index.js';
   import { getNodeIdContext, useSvelteFlowStore } from '../../store/index.js';
   import { mergeStyles, toEngineNode } from '../../utils/index.js';
   import type { NodeToolbarProps } from './types.js';
@@ -69,7 +69,7 @@
 
 {#if active && targetNodes.length > 0}
   <div
-    use:portal={'root'}
+    {@attach createPortalAttachment(store, 'root')}
     class={['wasm-flow__node-toolbar', className]}
     style={toolbarStyle}
     data-id={targetIds.join(' ')}

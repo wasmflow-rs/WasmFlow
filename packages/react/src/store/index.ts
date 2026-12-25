@@ -1178,3 +1178,41 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
     this.engine.free();
   }
 }
+
+export type NodesStore<NodeType extends Node = Node> = NodesSlice<NodeType>;
+export type EdgesStore<EdgeType extends Edge = Edge> = EdgesSlice<EdgeType>;
+export type ViewportStore = ViewportSlice;
+export type ConnectionStore<NodeType extends Node = Node> = ConnectionSlice<NodeType>;
+export type SelectionStore = SelectionSlice;
+export type ReactFlowStore<NodeType extends Node = Node, EdgeType extends Edge = Edge> = OptionsSlice<
+  NodeType,
+  EdgeType
+>;
+export type ReactFlowActions<NodeType extends Node = Node, EdgeType extends Edge = Edge> = {
+  setNodes: (nodes: NodeType[]) => void;
+  setEdges: (edges: EdgeType[]) => void;
+  updateNodeInternals: (
+    updates: Map<string, InternalNodeUpdate>,
+    options?: { triggerFitView?: boolean },
+  ) => void;
+  emitNodeChanges: (changes: NodeChange<NodeType>[]) => void;
+  emitEdgeChanges: (changes: EdgeChange<EdgeType>[]) => void;
+  unselectNodesAndEdges: (params?: { nodes?: NodeType[]; edges?: EdgeType[] }) => void;
+  addSelectedNodes: (nodeIds: string[]) => void;
+  addSelectedEdges: (edgeIds: string[]) => void;
+  deleteElements: (params: {
+    nodes?: (NodeType | { id: string })[];
+    edges?: (EdgeType | { id: string })[];
+  }) => Promise<{ deletedNodes: NodeType[]; deletedEdges: EdgeType[] }>;
+  updateConnection: (connection: ConnectionState<InternalNode<NodeType>>) => void;
+  cancelConnection: () => void;
+};
+export type ReactFlowState<NodeType extends Node = Node, EdgeType extends Edge = Edge> = ReactFlowStore<
+  NodeType,
+  EdgeType
+> &
+  ReactFlowActions<NodeType, EdgeType>;
+export type ReactFlowStoreApi<NodeType extends Node = Node, EdgeType extends Edge = Edge> = WasmFlowStore<
+  NodeType,
+  EdgeType
+>;

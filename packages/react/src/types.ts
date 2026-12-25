@@ -9,6 +9,7 @@ import type {
 } from 'react';
 import type {
   AriaLabelConfig,
+  BezierPathOptions,
   ColorMode,
   Connection,
   ConnectionLineType,
@@ -17,8 +18,11 @@ import type {
   EdgeBase,
   EdgeChange,
   EdgeMarkerType,
+  EdgePosition,
   EngineMetrics,
+  FinalConnectionState,
   FitBoundsOptions,
+  FitViewParamsBase,
   HandleBounds,
   HandleType,
   InternalNodeBase,
@@ -46,7 +50,9 @@ import type {
   SelectionMode,
   SelectionRect,
   SetCenterOptions,
+  SmoothStepPathOptions,
   SnapGrid,
+  StepPathOptions,
   Viewport,
   ViewportHelperFunctionOptions,
   XYPosition,
@@ -501,5 +507,110 @@ export type ReactFlowInstance<NodeType extends Node = Node, EdgeType extends Edg
   NodeType,
   EdgeType
 >;
+
+export type BuiltInNode =
+  | Node<{ label: string }, 'input' | 'output' | 'default' | undefined>
+  | Node<Record<string, never>, 'group'>;
+
+export type BuiltInEdge =
+  | (Edge<Record<string, unknown>, 'smoothstep'> & { pathOptions?: SmoothStepPathOptions })
+  | (Edge<Record<string, unknown>, 'default'> & { pathOptions?: BezierPathOptions })
+  | (Edge<Record<string, unknown>, 'step'> & { pathOptions?: StepPathOptions })
+  | Edge<Record<string, unknown>, 'straight'>;
+
+export type { IsValidConnection };
+
+export type OnSelectionChangeParams<NodeType extends Node = Node, EdgeType extends Edge = Edge> = {
+  nodes: NodeType[];
+  edges: EdgeType[];
+};
+
+export type UnselectNodesAndEdgesParams<NodeType extends Node = Node, EdgeType extends Edge = Edge> = {
+  nodes?: NodeType[];
+  edges?: EdgeType[];
+};
+
+export type DeleteElementsOptions<NodeType extends Node = Node, EdgeType extends Edge = Edge> = {
+  nodes?: (NodeType | { id: NodeType['id'] })[];
+  edges?: (EdgeType | { id: EdgeType['id'] })[];
+};
+
+export type FitView<NodeType extends Node = Node> = (
+  fitViewOptions?: FitViewOptions<NodeType>,
+) => Promise<boolean>;
+
+export type FitViewParams<NodeType extends Node = Node> = FitViewParamsBase<NodeType>;
+
+export type EdgeLabelOptions = {
+  label?: ReactNode;
+  labelStyle?: CSSProperties;
+  labelShowBg?: boolean;
+  labelBgStyle?: CSSProperties;
+  labelBgPadding?: [number, number];
+  labelBgBorderRadius?: number;
+};
+
+export type EdgeComponentProps = EdgePosition &
+  EdgeLabelOptions & {
+    id?: EdgeProps['id'];
+    markerStart?: EdgeProps['markerStart'];
+    markerEnd?: EdgeProps['markerEnd'];
+    interactionWidth?: EdgeProps['interactionWidth'];
+    style?: EdgeProps['style'];
+    sourceHandleId?: EdgeProps['sourceHandleId'];
+    targetHandleId?: EdgeProps['targetHandleId'];
+  };
+
+export type EdgeComponentWithPathOptions<PathOptions> = EdgeComponentProps & {
+  pathOptions?: PathOptions;
+};
+
+export type NodeWrapperProps<NodeType extends Node = Node> = {
+  id: string;
+  nodesConnectable: boolean;
+  elementsSelectable: boolean;
+  nodesDraggable: boolean;
+  nodesFocusable: boolean;
+  onClick?: NodeMouseHandler<NodeType>;
+  onDoubleClick?: NodeMouseHandler<NodeType>;
+  onMouseEnter?: NodeMouseHandler<NodeType>;
+  onMouseMove?: NodeMouseHandler<NodeType>;
+  onMouseLeave?: NodeMouseHandler<NodeType>;
+  onContextMenu?: NodeMouseHandler<NodeType>;
+  resizeObserver: ResizeObserver | null;
+  noDragClassName: string;
+  noPanClassName: string;
+  rfId: string;
+  disableKeyboardA11y: boolean;
+  nodeTypes?: NodeTypes;
+  nodeExtent?: CoordinateExtent;
+  onError?: OnError;
+};
+
+export type EdgeWrapperProps<EdgeType extends Edge = Edge> = {
+  id: string;
+  edgesFocusable: boolean;
+  edgesReconnectable: boolean;
+  elementsSelectable: boolean;
+  noPanClassName: string;
+  onClick?: EdgeMouseHandler<EdgeType>;
+  onDoubleClick?: EdgeMouseHandler<EdgeType>;
+  onReconnect?: OnReconnect<EdgeType>;
+  onContextMenu?: EdgeMouseHandler<EdgeType>;
+  onMouseEnter?: EdgeMouseHandler<EdgeType>;
+  onMouseMove?: EdgeMouseHandler<EdgeType>;
+  onMouseLeave?: EdgeMouseHandler<EdgeType>;
+  reconnectRadius?: number;
+  onReconnectStart?: (event: ReactMouseEvent, edge: EdgeType, handleType: HandleType) => void;
+  onReconnectEnd?: (
+    event: MouseEvent | TouchEvent | PointerEvent,
+    edge: EdgeType,
+    handleType: HandleType,
+    connectionState: FinalConnectionState,
+  ) => void;
+  rfId?: string;
+  edgeTypes?: EdgeTypes;
+  onError?: OnError;
+};
 
 export type { SelectionRect, EdgeMarkerType };

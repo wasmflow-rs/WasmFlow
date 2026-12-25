@@ -6,6 +6,8 @@ import {
   Position,
   ResizeControlVariant,
   WasmResizer,
+  XY_RESIZER_HANDLE_POSITIONS,
+  XY_RESIZER_LINE_POSITIONS,
   type Align,
   type ControlLinePosition,
   type ControlPosition,
@@ -39,6 +41,26 @@ export type NodeResizeControlProps = {
   onResize?: OnResize;
   onResizeEnd?: OnResizeEnd;
   children?: ReactNode;
+};
+
+export type ResizeControlProps = NodeResizeControlProps;
+
+export type ResizeControlLineProps = Omit<
+  NodeResizeControlProps,
+  'variant' | 'position' | 'resizeDirection'
+> & {
+  position?: ControlLinePosition;
+};
+
+export type NodeResizerProps = Omit<
+  NodeResizeControlProps,
+  'variant' | 'position' | 'className' | 'style' | 'children'
+> & {
+  isVisible?: boolean;
+  handleClassName?: string;
+  handleStyle?: CSSProperties;
+  lineClassName?: string;
+  lineStyle?: CSSProperties;
 };
 
 const defaultResizePos: Record<ResizeControlVariant, ControlPosition> = {
@@ -142,14 +164,9 @@ export const NodeResizeControl = memo(function NodeResizeControl({
   );
 });
 
-export function ResizeControlLine(
-  props: Omit<NodeResizeControlProps, 'variant' | 'position'> & { position?: ControlLinePosition },
-) {
+export function ResizeControlLine(props: ResizeControlLineProps) {
   return <NodeResizeControl {...props} variant={ResizeControlVariant.Line} />;
 }
-
-const HANDLE_POSITIONS: ControlPosition[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
-const LINE_POSITIONS: ControlLinePosition[] = ['top', 'right', 'bottom', 'left'];
 
 export const NodeResizer = memo(function NodeResizer({
   isVisible = true,
@@ -169,20 +186,14 @@ export const NodeResizer = memo(function NodeResizer({
   onResizeStart,
   onResize,
   onResizeEnd,
-}: Omit<NodeResizeControlProps, 'variant' | 'position' | 'className' | 'style' | 'children'> & {
-  isVisible?: boolean;
-  handleClassName?: string;
-  handleStyle?: CSSProperties;
-  lineClassName?: string;
-  lineStyle?: CSSProperties;
-}) {
+}: NodeResizerProps) {
   if (!isVisible) {
     return null;
   }
 
   return (
     <>
-      {LINE_POSITIONS.map((pos) => (
+      {XY_RESIZER_LINE_POSITIONS.map((pos) => (
         <NodeResizeControl
           key={pos}
           nodeId={nodeId}
@@ -203,7 +214,7 @@ export const NodeResizer = memo(function NodeResizer({
           onResizeEnd={onResizeEnd}
         />
       ))}
-      {HANDLE_POSITIONS.map((pos) => (
+      {XY_RESIZER_HANDLE_POSITIONS.map((pos) => (
         <NodeResizeControl
           key={pos}
           nodeId={nodeId}

@@ -244,6 +244,31 @@ export function applyNodeChanges<NodeType extends NodeBase = NodeBase>(
   });
 }
 
+export function applyEdgeChange<EdgeType extends EdgeBase = EdgeBase>(
+  edge: EdgeType,
+  change: EdgeChange<EdgeType>,
+): void {
+  switch (change.type) {
+    case 'select': {
+      edge.selected = change.selected;
+      break;
+    }
+
+    case 'update': {
+      Object.assign(edge, change.item);
+      break;
+    }
+
+    case 'data': {
+      edge.data = (change.replace ? change.data : { ...edge.data, ...change.data }) as EdgeType['data'];
+      break;
+    }
+
+    default:
+      return;
+  }
+}
+
 export function applyEdgeChanges<EdgeType extends EdgeBase = EdgeBase>(
   changes: EdgeChange<EdgeType>[],
   edges: EdgeType[],

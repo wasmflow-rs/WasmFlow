@@ -56,14 +56,14 @@ export { addEdge, reconnectEdge } from './utils/edges';
 export { ErrorCode, isErrorOfType, VueFlowError } from './utils/errors';
 export { connectionExists, isEdge, isInternalNode, isNode } from './utils/graph';
 
-// Local pure helpers matching upstream @xyflow/system re-exports
+// Re-export pure helpers from @wasmflow/system + Vue-compatible getNodesInside
 export {
   clamp,
   getBoundsOfBoxes,
   getBoundsOfRects,
-  getNodesInside,
   isInternalNodeBase,
-} from './utils/system-helpers';
+} from '@wasmflow/system';
+export { getNodesInside } from './utils/system-helpers';
 
 // Re-export WASM initialization & engine helpers from @wasmflow/system
 export {
@@ -127,6 +127,7 @@ export {
   type NodeConnection,
   type NodeDragItem,
   type NodeHandleBounds,
+  type NodeOrigin,
   type OnConnectStartParams,
   type Padding,
   type PaddingUnit,

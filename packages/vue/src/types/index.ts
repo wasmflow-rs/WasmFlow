@@ -1,5 +1,6 @@
 import type {
   AriaLabelConfig,
+  BezierPathOptions,
   Box,
   ColorMode,
   ComputedEdgeGeometry,
@@ -10,19 +11,20 @@ import type {
   CoordinateExtent,
   Dimensions,
   EdgeBase,
-  EdgeChange,
+  EdgeChange as SystemEdgeChange,
   EdgeChangeset,
+  EdgeMarker,
   EdgeMarkerType,
   EdgePosition,
   FinalConnectionState,
-  FitBoundsOptions,
+  FitBoundsOptions as SystemFitBoundsOptions,
   HandleBounds,
   HandleType,
   InternalNodeBase,
   IsValidConnection,
   KeyCode,
   NodeBase,
-  NodeChange,
+  NodeChange as SystemNodeChange,
   NodeChangeset,
   NodeConnection,
   NodeDragItem,
@@ -30,6 +32,7 @@ import type {
   OnConnect,
   OnConnectEnd,
   OnConnectStart,
+  OnConnectStartParams,
   OnMove,
   OnMoveEnd,
   OnMoveStart,
@@ -37,11 +40,13 @@ import type {
   Padding,
   PanOnScrollMode,
   PanelPosition,
+  PanZoomInstance,
   Position,
   Rect,
   SelectionMode,
   SelectionRect,
   SetCenterOptions,
+  SmoothStepPathOptions,
   SnapGrid,
   Transform,
   Viewport,
@@ -50,6 +55,11 @@ import type {
   WasmPanZoom,
   XYPosition,
   ZIndexMode,
+  AddChange,
+  DimensionChange,
+  PositionChange,
+  RemoveChange,
+  SelectionChange,
 } from '@wasmflow/system';
 import type { Component, ComputedRef, CSSProperties, Slot, VNode } from 'vue';
 import type { VueFlowError } from '../utils/errors';
@@ -64,8 +74,19 @@ export type MouseTouchEvent = MouseEvent | TouchEvent | PointerEvent;
 export type NodeBaseCompat<NodeType extends Node = Node> = NodeBase<NodeType['data'], string | undefined>;
 export type EdgeBaseCompat<EdgeType extends Edge = Edge> = EdgeBase<NonNullable<EdgeType['data']>, string | undefined>;
 
-export type VueNodeChange<NodeType extends Node = Node> = NodeChange<any> & { id: string };
-export type VueEdgeChange<EdgeType extends Edge = Edge> = EdgeChange<any> & { id: string };
+export type VueNodeChange<NodeType extends Node = Node> = SystemNodeChange<any> & { id: string };
+export type VueEdgeChange<EdgeType extends Edge = Edge> = SystemEdgeChange<any> & { id: string };
+export type NodeChange<NodeType extends Node = Node> =
+  | DimensionChange
+  | PositionChange
+  | SelectionChange
+  | RemoveChange
+  | AddChange<NodeType>;
+export type EdgeChange<EdgeType extends Edge = Edge> =
+  | SelectionChange
+  | RemoveChange
+  | AddChange<EdgeType>;
+export type ElementChange = NodeChange | EdgeChange;
 export type VueConnectionState<NodeType extends InternalNode = InternalNode> =
   | {
       inProgress: true;
@@ -823,3 +844,431 @@ export type {
   Viewport,
   XYPosition,
 };
+
+export type BuiltInNode =
+  | Node<{ label: string }, 'input' | 'output' | 'default'>
+  | Node<Record<string, never>, 'group'>;
+
+export interface EdgeLabelOptions {
+  labelStyle?: CSSProperties;
+  labelShowBg?: boolean;
+  labelBgStyle?: CSSProperties;
+  labelBgPadding?: [number, number];
+  labelBgBorderRadius?: number;
+}
+
+export type EdgeReconnectable = boolean | 'target' | 'source';
+
+export interface DefaultEdge<
+  Data extends Record<string, unknown> = Record<string, unknown>,
+  Type extends string = string,
+> extends Omit<EdgeBase<Data, Type>, 'label'>,
+    EdgeLabelOptions {
+  label?: string | VNode | Component<EdgeTextProps>;
+  markerStart?: EdgeMarkerType;
+  markerEnd?: EdgeMarkerType;
+}
+
+export type BezierEdgeType<Data extends Record<string, unknown> = Record<string, unknown>> =
+  DefaultEdge<Data> & {
+    type: 'default';
+    pathOptions?: BezierPathOptions;
+  };
+
+export type SmoothStepEdgeType<Data extends Record<string, unknown> = Record<string, unknown>> =
+  DefaultEdge<Data> & {
+    type: 'smoothstep';
+    pathOptions?: SmoothStepPathOptions;
+  };
+
+export type CSSVars =
+  | '--xy-edge-stroke'
+  | '--xy-edge-stroke-width'
+  | '--xy-edge-stroke-selected'
+  | '--xy-connectionline-stroke'
+  | '--xy-connectionline-stroke-width'
+  | '--xy-attribution-background-color'
+  | '--xy-minimap-background-color'
+  | '--xy-minimap-mask-background-color'
+  | '--xy-minimap-mask-stroke-color'
+  | '--xy-minimap-mask-stroke-width'
+  | '--xy-minimap-node-background-color'
+  | '--xy-minimap-node-stroke-color'
+  | '--xy-minimap-node-stroke-width'
+  | '--xy-background-color'
+  | '--xy-background-pattern-color'
+  | '--xy-resize-background-color'
+  | '--xy-node-color'
+  | '--xy-node-border'
+  | '--xy-node-border-selected'
+  | '--xy-node-background-color'
+  | '--xy-node-boxshadow-hover'
+  | '--xy-node-boxshadow-selected'
+  | '--xy-node-border-radius'
+  | '--xy-handle-background-color'
+  | '--xy-handle-border-color'
+  | '--xy-selection-background-color'
+  | '--xy-selection-border'
+  | '--xy-controls-button-background-color'
+  | '--xy-controls-button-background-color-hover'
+  | '--xy-controls-button-color'
+  | '--xy-controls-button-color-hover'
+  | '--xy-controls-button-border-color'
+  | '--xy-controls-box-shadow'
+  | '--xy-edge-label-background-color'
+  | '--xy-edge-label-color';
+
+export interface CustomThemeVars {
+  [key: string]: string | number | undefined;
+}
+
+export type ThemeVars = { [key in CSSVars]?: CSSProperties['color'] };
+export type ClassValue = string | Record<string, boolean> | ClassValue[];
+
+export interface FlowExportObject {
+  nodes: Node[];
+  edges: Edge[];
+  viewport: Viewport;
+}
+
+type NodeByType<NodeType extends Node, T extends string> = NodeType extends any
+  ? T extends NonNullable<NodeType['type']>
+    ? NodeType
+    : never
+  : never;
+
+type EdgeByType<EdgeType extends Edge, T extends string> = EdgeType extends any
+  ? T extends NonNullable<EdgeType['type']>
+    ? EdgeType
+    : never
+  : never;
+
+export type NodeSlots<NodeType extends Node = Node> = Partial<
+  {
+    [T in NonNullable<NodeType['type']> as `node-${T}`]: (nodeProps: NodeProps<NodeByType<NodeType, T>>) => any;
+  } & Record<`node-${string}`, (nodeProps: NodeProps<NodeType>) => any>
+>;
+
+export type EdgeSlots<EdgeType extends Edge = Edge> = Partial<
+  {
+    [T in NonNullable<EdgeType['type']> as `edge-${T}`]: (edgeProps: EdgeProps<EdgeByType<EdgeType, T>>) => any;
+  } & Record<`edge-${string}`, (edgeProps: EdgeProps<EdgeType>) => any>
+>;
+
+export type ConnectionStatus = 'valid' | 'invalid';
+export type HandleConnectable = boolean | number | 'single' | HandleConnectableFunc;
+
+export interface PanelProps {
+  position?: PanelPosition;
+  label?: string | null;
+}
+
+export interface ProOptions {
+  account?: string;
+  hideAttribution: boolean;
+}
+
+export type NodeTypesObject<NodeType extends Node = Node> = {
+  [key in keyof DefaultNodeTypes]?: NodeComponent<BuiltInNode>;
+} & Record<string, NodeComponent<NodeType>>;
+
+export type EdgeTypesObject<EdgeType extends Edge = Edge> = {
+  [key in keyof DefaultEdgeTypes]?: EdgeComponent;
+} & Record<string, EdgeComponent<EdgeType>>;
+
+export interface ConnectEndEvent<NodeType extends Node = Node> {
+  event: MouseTouchEvent;
+  connectionState: VueFinalConnectionState<InternalNode<NodeType>>;
+}
+
+export interface EdgeReconnectEvent<EdgeType extends Edge = Edge> {
+  event: MouseTouchEvent;
+  edge: EdgeType;
+  connection: Connection;
+}
+
+export interface EdgeReconnectStartEvent<EdgeType extends Edge = Edge> {
+  event: MouseTouchEvent;
+  edge: EdgeType;
+  handleType: HandleType;
+}
+
+export interface EdgeReconnectEndEvent<NodeType extends Node = Node, EdgeType extends Edge = Edge> {
+  event: MouseTouchEvent;
+  edge: EdgeType;
+  handleType: HandleType;
+  connectionState: VueFinalConnectionState<InternalNode<NodeType>>;
+}
+
+export interface SelectionChangeEvent<NodeType extends Node = Node, EdgeType extends Edge = Edge> {
+  nodes: NodeType[];
+  edges: EdgeType[];
+}
+
+export type EventHookOn<T> = (fn: (param: T) => void) => { off: () => void };
+export type EventHookExtended<T> = EventHookTrigger<T> & {
+  on: EventHookOn<T>;
+};
+
+export interface FlowEvents<NodeType extends Node = Node, EdgeType extends Edge = Edge> {
+  nodesChange: NodeChangeset<any>;
+  edgesChange: EdgeChangeset<any>;
+  nodeDoubleClick: NodeMouseEvent<NodeType>;
+  nodeClick: NodeMouseEvent<NodeType>;
+  nodeMouseEnter: NodeMouseEvent<NodeType>;
+  nodeMouseMove: NodeMouseEvent<NodeType>;
+  nodeMouseLeave: NodeMouseEvent<NodeType>;
+  nodeContextMenu: NodeMouseEvent<NodeType>;
+  nodeDragStart: NodeDragEvent<NodeType>;
+  nodeDrag: NodeDragEvent<NodeType>;
+  nodeDragStop: NodeDragEvent<NodeType>;
+  nodesInitialized: NodeType[];
+  updateNodeInternals: string[];
+  miniMapNodeClick: NodeMouseEvent<NodeType>;
+  miniMapNodeDoubleClick: NodeMouseEvent<NodeType>;
+  miniMapNodeMouseEnter: NodeMouseEvent<NodeType>;
+  miniMapNodeMouseMove: NodeMouseEvent<NodeType>;
+  miniMapNodeMouseLeave: NodeMouseEvent<NodeType>;
+  connect: Connection;
+  connectStart: { event?: MouseEvent | TouchEvent } & OnConnectStartParams;
+  connectEnd: ConnectEndEvent<NodeType>;
+  clickConnectStart: { event?: MouseEvent | TouchEvent } & OnConnectStartParams;
+  clickConnectEnd: ConnectEndEvent<NodeType>;
+  init: VueFlowInstance<NodeType, EdgeType>;
+  move: { event: MouseTouchEvent | null; viewport: Viewport };
+  moveStart: { event: MouseTouchEvent | null; viewport: Viewport };
+  moveEnd: { event: MouseTouchEvent | null; viewport: Viewport };
+  selectionDragStart: NodeDragEvent<NodeType>;
+  selectionDrag: NodeDragEvent<NodeType>;
+  selectionDragStop: NodeDragEvent<NodeType>;
+  selectionContextMenu: { event: MouseEvent; nodes: NodeType[] };
+  selectionStart: MouseEvent;
+  selectionEnd: MouseEvent;
+  selectionChange: SelectionChangeEvent<NodeType, EdgeType>;
+  viewportChangeStart: Viewport;
+  viewportChange: Viewport;
+  viewportChangeEnd: Viewport;
+  paneScroll: WheelEvent | undefined;
+  paneClick: MouseEvent;
+  paneContextMenu: MouseEvent;
+  paneMouseEnter: PointerEvent;
+  paneMouseMove: PointerEvent;
+  paneMouseLeave: PointerEvent;
+  edgeContextMenu: EdgeMouseEvent<EdgeType>;
+  edgeMouseEnter: EdgeMouseEvent<EdgeType>;
+  edgeMouseMove: EdgeMouseEvent<EdgeType>;
+  edgeMouseLeave: EdgeMouseEvent<EdgeType>;
+  edgeDoubleClick: EdgeMouseEvent<EdgeType>;
+  edgeClick: EdgeMouseEvent<EdgeType>;
+  reconnectStart: EdgeReconnectStartEvent<EdgeType>;
+  reconnect: EdgeReconnectEvent<EdgeType>;
+  reconnectEnd: EdgeReconnectEndEvent<NodeType, EdgeType>;
+  nodesDelete: NodeType[];
+  edgesDelete: EdgeType[];
+  delete: { nodes: NodeType[]; edges: EdgeType[] };
+  error: VueFlowError;
+}
+
+export type FlowHooks<NodeType extends Node = Node, EdgeType extends Edge = Edge> = Readonly<{
+  [key in keyof FlowEvents<NodeType, EdgeType>]: EventHookExtended<FlowEvents<NodeType, EdgeType>[key]>;
+}>;
+
+export type FlowHooksOn<NodeType extends Node = Node, EdgeType extends Edge = Edge> = Readonly<{
+  [key in keyof FlowEvents<NodeType, EdgeType> as `on${Capitalize<key>}`]: EventHookOn<
+    FlowEvents<NodeType, EdgeType>[key]
+  >;
+}>;
+
+export type FlowHooksEmit<NodeType extends Node = Node, EdgeType extends Edge = Edge> = Readonly<{
+  [key in keyof FlowEvents<NodeType, EdgeType>]: EventHookTrigger<FlowEvents<NodeType, EdgeType>[key]>;
+}>;
+
+export type FitBoundsOptions = SystemFitBoundsOptions;
+export type FitView<NodeType extends Node = Node> = (
+  fitViewOptions?: FitViewOptions<NodeType>,
+) => Promise<boolean>;
+export type FitBounds = (bounds: Rect, options?: FitBoundsOptions) => Promise<boolean>;
+
+export interface ViewportFunctions<NodeType extends Node = Node> {
+  zoomIn: ZoomInOut;
+  zoomOut: ZoomInOut;
+  zoomTo: ZoomTo;
+  setViewport: SetViewport;
+  getViewport: GetViewport;
+  fitView: FitView<NodeType>;
+  setCenter: SetCenter;
+  fitBounds: FitBounds;
+}
+
+export interface UpdateNodeDimensionsParams {
+  id: string;
+  nodeElement: HTMLDivElement;
+  forceUpdate?: boolean;
+}
+
+export interface FitViewRequest<NodeType extends Node = Node> {
+  options?: FitViewOptions<NodeType>;
+  resolver: {
+    promise: Promise<boolean>;
+    resolve: (value: boolean) => void;
+    reject: (reason?: unknown) => void;
+  };
+}
+
+export type SetNodes<NodeType extends Node = Node> = (
+  nodes: NodeType[] | ((nodes: NodeType[]) => NodeType[]),
+) => void;
+export type SetEdges<EdgeType extends Edge = Edge> = (
+  edges: EdgeType[] | ((edges: EdgeType[]) => EdgeType[]),
+) => void;
+export type AddNodes<NodeType extends Node = Node> = (
+  nodes: NodeType | NodeType[] | ((nodes: NodeType[]) => NodeType | NodeType[]),
+) => void;
+export type AddEdges<EdgeType extends Edge = Edge> = (
+  edgesOrConnections:
+    | (EdgeType | Connection)
+    | (EdgeType | Connection)[]
+    | ((edges: EdgeType[]) => (EdgeType | Connection) | (EdgeType | Connection)[]),
+) => void;
+export type RemoveNodes<NodeType extends Node = Node> = (
+  nodes:
+    | (string | NodeType)
+    | (NodeType | string)[]
+    | ((nodes: NodeType[]) => (string | NodeType) | (NodeType | string)[]),
+  removeConnectedEdges?: boolean,
+  removeChildren?: boolean,
+) => void;
+export type RemoveEdges<EdgeType extends Edge = Edge> = (
+  edges:
+    | (string | EdgeType)
+    | (EdgeType | string)[]
+    | ((edges: EdgeType[]) => (string | EdgeType) | (EdgeType | string)[]),
+) => void;
+export type DeleteElements<NodeType extends Node = Node, EdgeType extends Edge = Edge> = (elements: {
+  nodes?: (Partial<NodeType> & { id: string })[];
+  edges?: (Partial<EdgeType> & { id: string })[];
+}) => Promise<{ deletedNodes: NodeType[]; deletedEdges: EdgeType[] }>;
+export type ReconnectEdge<EdgeType extends Edge = Edge> = (
+  oldEdge: EdgeType,
+  newConnection: Connection,
+  shouldReplaceId?: boolean,
+) => EdgeType | false;
+export type UpdateEdge<EdgeType extends Edge = Edge> = (
+  id: string,
+  edgeUpdate: Partial<EdgeType> | ((edge: EdgeType) => Partial<EdgeType>),
+  options?: { replace: boolean },
+) => void;
+export type UpdateEdgeData<EdgeType extends Edge = Edge> = (
+  id: string,
+  dataUpdate: Partial<EdgeType['data']> | ((edge: EdgeType) => Partial<EdgeType['data']>),
+  options?: { replace: boolean },
+) => void;
+export type UpdateNode<NodeType extends Node = Node> = (
+  id: string,
+  nodeUpdate: Partial<NodeType> | ((node: InternalNode<NodeType>) => Partial<NodeType>),
+  options?: { replace: boolean },
+) => void;
+export type UpdateNodeData<NodeType extends Node = Node> = (
+  id: string,
+  dataUpdate: Partial<NodeType['data']> | ((node: InternalNode<NodeType>) => Partial<NodeType['data']>),
+  options?: { replace: boolean },
+) => void;
+export type UpdateNodePosition = (dragItems: NodeDragItem[], changed: boolean, dragging: boolean) => void;
+export type UpdateNodeDimensions = (updates: UpdateNodeDimensionsParams[]) => void;
+export type GetNode<NodeType extends Node = Node> = (id: string | undefined | null) => NodeType | undefined;
+export type GetInternalNode<NodeType extends Node = Node> = (
+  id: string | undefined | null,
+) => InternalNode<NodeType> | undefined;
+export type GetEdge<EdgeType extends Edge = Edge> = (id: string | undefined | null) => EdgeType | undefined;
+export type GetIntersectingNodes<NodeType extends Node = Node> = (
+  node: (Partial<NodeType> & { id: NodeType['id'] }) | Rect,
+  partially?: boolean,
+  nodes?: InternalNode<NodeType>[],
+) => InternalNode<NodeType>[];
+export type IsNodeIntersecting<NodeType extends Node = Node> = (
+  node: (Partial<NodeType> & { id: NodeType['id'] }) | Rect,
+  area: Rect,
+  partially?: boolean,
+) => boolean;
+
+export type State<NodeType extends Node = Node, EdgeType extends Edge = Edge> = VueFlowState<
+  NodeType,
+  EdgeType
+>;
+
+export type SetStateOptions<NodeType extends Node = Node, EdgeType extends Edge = Edge> = Partial<
+  Omit<State<NodeType, EdgeType>, 'nodes' | 'edges' | 'vueFlowRef' | 'viewportRef' | 'dimensions'>
+> &
+  Partial<Pick<VueFlowProps<NodeType, EdgeType>, 'fitView'>>;
+
+export type SetState<NodeType extends Node = Node, EdgeType extends Edge = Edge> = (
+  state:
+    | SetStateOptions<NodeType, EdgeType>
+    | ((state: State<NodeType, EdgeType>) => SetStateOptions<NodeType, EdgeType>),
+) => void;
+
+export interface Actions<NodeType extends Node = Node, EdgeType extends Edge = Edge>
+  extends ViewportFunctions<NodeType> {
+  setNodes: SetNodes<NodeType>;
+  setEdges: SetEdges<EdgeType>;
+  addNodes: AddNodes<NodeType>;
+  addEdges: AddEdges<EdgeType>;
+  removeNodes: RemoveNodes<NodeType>;
+  removeEdges: RemoveEdges<EdgeType>;
+  deleteElements: DeleteElements<NodeType, EdgeType>;
+  getNode: GetNode<NodeType>;
+  getInternalNode: GetInternalNode<NodeType>;
+  getEdge: GetEdge<EdgeType>;
+  reconnectEdge: ReconnectEdge<EdgeType>;
+  updateEdge: UpdateEdge<EdgeType>;
+  updateEdgeData: UpdateEdgeData<EdgeType>;
+  updateNode: UpdateNode<NodeType>;
+  updateNodeData: UpdateNodeData<NodeType>;
+  addSelectedEdges: (edges: EdgeType[]) => void;
+  addSelectedNodes: (nodes: NodeType[]) => void;
+  removeSelectedEdges: (edges?: EdgeType[]) => void;
+  removeSelectedNodes: (nodes?: NodeType[]) => void;
+  resetSelectedElements: () => void;
+  setMinZoom: (zoom: number) => void;
+  setMaxZoom: (zoom: number) => void;
+  setTranslateExtent: (translateExtent: CoordinateExtent) => void;
+  setNodeExtent: (nodeExtent: CoordinateExtent) => void;
+  setInteractive: (isInteractive: boolean) => void;
+  setState: SetState<NodeType, EdgeType>;
+  toObject: () => FlowExportObject;
+  updateNodeInternals: UpdateNodeInternals;
+  updateConnection: (connection: VueConnectionState<InternalNode<NodeType>>) => void;
+  cancelConnection: () => void;
+  updateNodePositions: UpdateNodePosition;
+  updateNodeDimensions: UpdateNodeDimensions;
+  getNodesBounds: (nodes: (NodeType | InternalNode<NodeType> | string)[]) => Rect;
+  getIntersectingNodes: GetIntersectingNodes<NodeType>;
+  isNodeIntersecting: IsNodeIntersecting<NodeType>;
+  getConnectedEdges: (nodes: Node[]) => EdgeType[];
+  getNodeConnections: (params: {
+    type?: HandleType;
+    nodeId: string;
+    handleId?: string | null;
+  }) => NodeConnection[];
+  panBy: (delta: XYPosition) => Promise<boolean>;
+  viewportInitialized: ComputedRef<boolean>;
+}
+
+export interface Getters<NodeType extends Node = Node, EdgeType extends Edge = Edge> {
+  getNodes: readonly NodeType[];
+  getEdges: readonly EdgeType[];
+  getSelectedNodes: readonly NodeType[];
+  getSelectedEdges: readonly EdgeType[];
+  viewport: Viewport;
+}
+
+export type ComputedGetters<NodeType extends Node = Node, EdgeType extends Edge = Edge> = {
+  [key in keyof Getters<NodeType, EdgeType>]: ComputedRef<Getters<NodeType, EdgeType>[key]>;
+};
+
+export interface VueFlowStoreHandle<NodeType extends Node = Node, EdgeType extends Edge = Edge> {
+  instance: VueFlowInstance<NodeType, EdgeType>;
+  state: VueFlowState<NodeType, EdgeType>;
+}
+
+export type { EdgeMarker, PanZoomInstance };

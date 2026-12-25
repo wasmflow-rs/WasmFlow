@@ -24,10 +24,12 @@ import {
   isInternalNode,
   isInternalNodeBase,
   isNode,
+  MiniMapSlotsKey,
   nodeProps,
   Position,
   reconnectEdge,
   ResizeControlVariant,
+  Slots,
   VueFlowError,
   type Edge,
   type InternalNode,
@@ -45,6 +47,7 @@ describe('@wasmflow/vue utils & exports', () => {
     expect(ResizeControlVariant.Handle).toBe('handle');
     expect(Object.keys(defaultNodeTypes).sort()).toEqual(['default', 'group', 'input', 'output']);
     expect(Object.keys(defaultEdgeTypes).sort()).toEqual(['default', 'simplebezier', 'smoothstep', 'step', 'straight']);
+    expect(Slots).toBe(MiniMapSlotsKey);
     expect(nodeProps()).toHaveProperty('id');
     expect(nodeProps()).toHaveProperty('positionAbsoluteX');
     expect(edgeProps()).toHaveProperty('sourceX');

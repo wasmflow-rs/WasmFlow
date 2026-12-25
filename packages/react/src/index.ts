@@ -35,8 +35,11 @@ export {
   MarkerDefinitions,
   type BackgroundProps,
   type ControlsProps,
+  type ControlProps,
+  type ControlButtonProps,
   type MiniMapProps,
   type MiniMapNodeProps,
+  type MiniMapNodes,
   type GetMiniMapNodeAttribute,
 } from './components/Additional';
 export {
@@ -45,7 +48,10 @@ export {
   ResizeControlLine,
   NodeToolbar,
   EdgeToolbar,
+  type NodeResizerProps,
   type NodeResizeControlProps,
+  type ResizeControlProps,
+  type ResizeControlLineProps,
   type NodeToolbarProps,
   type EdgeToolbarProps,
 } from './components/ResizerAndToolbars';
@@ -108,6 +114,17 @@ export {
 } from './hooks';
 export { isNode, isEdge, addEdge, reconnectEdge, getElementsDiffChanges } from './utils';
 export { PubSub } from './store/pubsub';
+export type {
+  NodesStore,
+  EdgesStore,
+  ViewportStore,
+  ConnectionStore,
+  SelectionStore,
+  ReactFlowStore,
+  ReactFlowActions,
+  ReactFlowState,
+  ReactFlowStoreApi,
+} from './store';
 export * from './types';
 
 // Re-export WASM initialization and system types/utilities for ergonomic single-package imports.
@@ -181,7 +198,12 @@ export {
   type EdgeChange,
   type KeyCode,
   type ConnectionState,
+  type ConnectionInProgress,
+  type NoConnection,
   type FinalConnectionState,
+  type FitBounds,
+  type SetCenter,
+  type SetViewport,
   type EngineMetrics,
   type AriaLabelConfig,
   type Padding,

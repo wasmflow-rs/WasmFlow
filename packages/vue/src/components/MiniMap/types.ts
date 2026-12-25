@@ -6,6 +6,9 @@ export type ShapeRendering = 'auto' | 'optimizeSpeed' | 'crispEdges' | 'geometri
 export type MiniMapNodeFunc = (node: InternalNode) => string | undefined;
 
 export const MiniMapSlotsKey: InjectionKey<VueSlots> = Symbol('miniMapSlots');
+export const Slots = MiniMapSlotsKey;
+
+export interface MiniMapSlots extends Record<`node-${string}`, (nodeProps: MiniMapNodeProps) => any> {}
 
 export interface MiniMapProps {
   width?: number;
