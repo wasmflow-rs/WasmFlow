@@ -4,10 +4,14 @@ import {
   ConnectionLineType,
   ConnectionMode,
   defaultAriaLabelConfig,
+  getConnectionLookupKey,
+  getDimensions,
+  getHandleBounds,
   infiniteExtent,
   SelectionMode,
   WasmFlowEngine,
   WasmPanZoom,
+  withResolvers,
   type AriaLabelConfig,
   type ComputedEdgeGeometry,
   type Connection,
@@ -22,6 +26,7 @@ import {
   type OnConnect,
   type OnConnectEnd,
   type OnConnectStart,
+  type OnError,
   type OnMove,
   type OnReconnect,
   type OnSelectionDrag,
@@ -33,6 +38,7 @@ import {
   type Viewport,
   type ZIndexMode,
 } from '@wasmflow/system';
+import { PubSub } from './pubsub';
 import type {
   ConnectionLineComponent,
   DefaultEdgeOptions,
@@ -41,6 +47,7 @@ import type {
   EdgeTypes,
   FitViewOptions,
   InternalNode,
+  InternalNodeUpdate,
   Node,
   NodeMouseHandler,
   NodeTypes,
@@ -116,6 +123,7 @@ export type NodesSlice<NodeType extends Node = Node> = {
 export type EdgesSlice<EdgeType extends Edge = Edge> = {
   edges: EdgeType[];
   edgeLookup: Map<string, EdgeType>;
+  connectionLookup: Map<string, Map<string, NodeConnection>>;
   visibleEdgeIds: string[];
   edgeGeometries: Map<string, ComputedEdgeGeometry>;
   version: number;
@@ -132,6 +140,7 @@ export type ViewportSlice = {
 export type ConnectionSlice<NodeType extends Node = Node> = {
   connection: ConnectionState<InternalNode<NodeType>>;
   clickStartHandle: { nodeId: string; id: string | null; type: HandleType } | null;
+  connectionClickStartHandle: { nodeId: string; id: string | null; type: HandleType } | null;
 };
 
 export type SelectionSlice = {
@@ -141,15 +150,22 @@ export type SelectionSlice = {
   nodesSelectionActive: boolean;
 };
 
+export type DeferredResolver<T> = {
+  promise: Promise<T>;
+  resolve: (value: T | PromiseLike<T>) => void;
+  reject: (reason?: unknown) => void;
+};
+
 export type OptionsSlice<NodeType extends Node = Node, EdgeType extends Edge = Edge> = {
   rfId: string;
   domNode: HTMLDivElement | null;
   paneNode: HTMLDivElement | null;
   panZoom: WasmPanZoom | null;
+  pubSub: PubSub;
   nodeTypes: NodeTypes;
   edgeTypes: EdgeTypes;
   defaultEdgeOptions?: DefaultEdgeOptions;
-  defaultMarkerColor?: string;
+  defaultMarkerColor?: string | null;
   hasDefaultNodes: boolean;
   hasDefaultEdges: boolean;
   minZoom: number;
@@ -172,14 +188,17 @@ export type OptionsSlice<NodeType extends Node = Node, EdgeType extends Edge = E
   onlyRenderVisibleElements: boolean;
   autoPanOnConnect: boolean;
   autoPanOnNodeDrag: boolean;
+  autoPanOnSelection: boolean;
+  autoPanOnNodeFocus: boolean;
   autoPanSpeed: number;
+  clickDistance: number;
   nodeDragThreshold: number;
   paneDragThreshold: number;
   connectionRadius: number;
   connectionDragThreshold: number;
   connectionMode: ConnectionMode;
   connectionLineType: ConnectionLineType;
-  connectionLineComponent?: ConnectionLineComponent;
+  connectionLineComponent?: ConnectionLineComponent<NodeType>;
   connectOnClick: boolean;
   reconnectRadius: number;
   panOnDrag: boolean | number[];
@@ -193,13 +212,16 @@ export type OptionsSlice<NodeType extends Node = Node, EdgeType extends Edge = E
   selectionOnDrag: boolean;
   selectionMode: SelectionMode;
   disableKeyboardA11y: boolean;
+  debug: boolean;
   noDragClassName: string;
   noWheelClassName: string;
   noPanClassName: string;
   ariaLabelConfig: AriaLabelConfig;
   ariaLiveMessage: string;
   fitViewOnInit: boolean;
+  fitViewQueued: boolean;
   fitViewOptions?: FitViewOptions<NodeType>;
+  fitViewResolver: DeferredResolver<boolean> | null;
   fitViewDone: boolean;
   onNodesChange: OnNodesChange<NodeType> | null;
   onEdgesChange: OnEdgesChange<EdgeType> | null;
@@ -209,7 +231,11 @@ export type OptionsSlice<NodeType extends Node = Node, EdgeType extends Edge = E
   onClickConnectStart?: OnConnectStart;
   onClickConnectEnd?: OnConnectEnd<NodeType>;
   onReconnect?: OnReconnect<EdgeType>;
-  onReconnectStart?: (event: MouseEvent | TouchEvent | PointerEvent, edge: EdgeType, handleType: HandleType) => void;
+  onReconnectStart?: (
+    event: MouseEvent | TouchEvent | PointerEvent | React.MouseEvent,
+    edge: EdgeType,
+    handleType: HandleType,
+  ) => void;
   onReconnectEnd?: (
     event: MouseEvent | TouchEvent | PointerEvent,
     edge: EdgeType,
@@ -223,6 +249,7 @@ export type OptionsSlice<NodeType extends Node = Node, EdgeType extends Edge = E
   onNodeClick?: NodeMouseHandler<NodeType>;
   onNodeDoubleClick?: NodeMouseHandler<NodeType>;
   onNodeMouseEnter?: NodeMouseHandler<NodeType>;
+  onNodeMouseMove?: NodeMouseHandler<NodeType>;
   onNodeMouseLeave?: NodeMouseHandler<NodeType>;
   onNodeContextMenu?: NodeMouseHandler<NodeType>;
   onNodeDragStart?: OnNodeDrag<NodeType>;
@@ -231,22 +258,37 @@ export type OptionsSlice<NodeType extends Node = Node, EdgeType extends Edge = E
   onSelectionDragStart?: OnSelectionDrag<NodeType>;
   onSelectionDrag?: OnSelectionDrag<NodeType>;
   onSelectionDragStop?: OnSelectionDrag<NodeType>;
+  onSelectionChange?: OnSelectionChangeFunc<NodeType, EdgeType>;
   onEdgeClick?: EdgeMouseHandler<EdgeType>;
   onEdgeDoubleClick?: EdgeMouseHandler<EdgeType>;
   onEdgeMouseEnter?: EdgeMouseHandler<EdgeType>;
+  onEdgeMouseMove?: EdgeMouseHandler<EdgeType>;
   onEdgeMouseLeave?: EdgeMouseHandler<EdgeType>;
   onEdgeContextMenu?: EdgeMouseHandler<EdgeType>;
   onMoveStart?: OnMove;
   onMove?: OnMove;
   onMoveEnd?: OnMove;
   onViewportChange?: OnViewportChange;
-  onError?: (id: string, message: string) => void;
+  onViewportChangeHook?: OnViewportChange;
+  onViewportChangeStart?: OnViewportChange;
+  onViewportChangeEnd?: OnViewportChange;
+  onError?: OnError;
   isValidConnection?: (edge: EdgeType | Connection) => boolean;
   onSelectionChangeHandlers: OnSelectionChangeFunc<NodeType, EdgeType>[];
   nodesChangeMiddlewares: Map<symbol, (changes: NodeChange<NodeType>[]) => NodeChange<NodeType>[]>;
   edgesChangeMiddlewares: Map<symbol, (changes: EdgeChange<EdgeType>[]) => EdgeChange<EdgeType>[]>;
+  onNodesChangeMiddlewareMap: Map<symbol, (changes: NodeChange<NodeType>[]) => NodeChange<NodeType>[]>;
+  onEdgesChangeMiddlewareMap: Map<symbol, (changes: EdgeChange<EdgeType>[]) => EdgeChange<EdgeType>[]>;
   panActivationKeyPressed: boolean;
   zoomActivationKeyPressed: boolean;
+  setNodes: (nodes: NodeType[]) => void;
+  setEdges: (edges: EdgeType[]) => void;
+  emitNodeChanges: (changes: NodeChange<NodeType>[]) => void;
+  emitEdgeChanges: (changes: EdgeChange<EdgeType>[]) => void;
+  updateNodeInternals: (
+    updates: Map<string, InternalNodeUpdate>,
+    options?: { triggerFitView?: boolean },
+  ) => void;
 };
 
 let storeIdCounter = 0;
@@ -276,31 +318,90 @@ export type MeasurementBatchItem = {
   force?: boolean;
 };
 
+export { getConnectionLookupKey };
+
+function addLookupEntry(
+  lookup: Map<string, Map<string, NodeConnection>>,
+  key: string,
+  conn: NodeConnection,
+): void {
+  let map = lookup.get(key);
+  if (!map) {
+    map = new Map();
+    lookup.set(key, map);
+  }
+  map.set(conn.edgeId, conn);
+}
+
+function buildConnectionLookup(edges: Edge[]): Map<string, Map<string, NodeConnection>> {
+  const lookup = new Map<string, Map<string, NodeConnection>>();
+  for (const edge of edges) {
+    const conn: NodeConnection = {
+      edgeId: edge.id,
+      source: edge.source,
+      target: edge.target,
+      sourceHandle: edge.sourceHandle ?? null,
+      targetHandle: edge.targetHandle ?? null,
+    };
+    addLookupEntry(lookup, edge.source, conn);
+    addLookupEntry(lookup, `${edge.source}-source`, conn);
+    if (conn.sourceHandle !== null) {
+      addLookupEntry(lookup, `${edge.source}-source-${conn.sourceHandle}`, conn);
+    }
+    addLookupEntry(lookup, edge.target, conn);
+    addLookupEntry(lookup, `${edge.target}-target`, conn);
+    if (conn.targetHandle !== null) {
+      addLookupEntry(lookup, `${edge.target}-target-${conn.targetHandle}`, conn);
+    }
+  }
+  return lookup;
+}
+
+function stripUndefined<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) {
+      out[key] = value;
+    }
+  }
+  return out as Partial<T>;
+}
+
 /**
  * Per-flow store wrapping a single Rust `WasmFlowEngine` instance and exposing
- * fine-grained `SignalStore` slices for React `useSyncExternalStore`.
+ * fine-grained `SignalStore` slices + `PubSub` for React `useSyncExternalStore`.
  */
 export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge = Edge> {
   readonly engine: WasmFlowEngine;
+  readonly pubSub: PubSub;
   readonly optionsStore: SignalStore<OptionsSlice<NodeType, EdgeType>>;
   readonly nodesStore: SignalStore<NodesSlice<NodeType>>;
   readonly edgesStore: SignalStore<EdgesSlice<EdgeType>>;
   readonly viewportStore: SignalStore<ViewportSlice>;
   readonly connectionStore: SignalStore<ConnectionSlice<NodeType>>;
   readonly selectionStore: SignalStore<SelectionSlice>;
-  private lastSelectedNodeIds = '';
-  private lastSelectedEdgeIds = '';
   private destroyed = false;
 
   constructor(rfId?: string) {
     const id = rfId ?? `wf-${++storeIdCounter}`;
     this.engine = new WasmFlowEngine(undefined);
+    this.pubSub = new PubSub();
+
+    const nodesChangeMiddlewares = new Map<
+      symbol,
+      (changes: NodeChange<NodeType>[]) => NodeChange<NodeType>[]
+    >();
+    const edgesChangeMiddlewares = new Map<
+      symbol,
+      (changes: EdgeChange<EdgeType>[]) => EdgeChange<EdgeType>[]
+    >();
 
     this.optionsStore = new SignalStore<OptionsSlice<NodeType, EdgeType>>({
       rfId: id,
       domNode: null,
       paneNode: null,
       panZoom: null,
+      pubSub: this.pubSub,
       nodeTypes: {},
       edgeTypes: {},
       hasDefaultNodes: false,
@@ -325,9 +426,12 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
       onlyRenderVisibleElements: false,
       autoPanOnConnect: true,
       autoPanOnNodeDrag: true,
+      autoPanOnSelection: true,
+      autoPanOnNodeFocus: true,
       autoPanSpeed: 15,
+      clickDistance: 0,
       nodeDragThreshold: 1,
-      paneDragThreshold: 0,
+      paneDragThreshold: 1,
       connectionRadius: 20,
       connectionDragThreshold: 1,
       connectionMode: ConnectionMode.Strict,
@@ -345,20 +449,30 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
       selectionOnDrag: false,
       selectionMode: SelectionMode.Partial,
       disableKeyboardA11y: false,
+      debug: false,
       noDragClassName: 'nodrag',
       noWheelClassName: 'nowheel',
       noPanClassName: 'nopan',
       ariaLabelConfig: defaultAriaLabelConfig,
       ariaLiveMessage: '',
       fitViewOnInit: false,
+      fitViewQueued: false,
+      fitViewResolver: null,
       fitViewDone: false,
       onNodesChange: null,
       onEdgesChange: null,
       onSelectionChangeHandlers: [],
-      nodesChangeMiddlewares: new Map(),
-      edgesChangeMiddlewares: new Map(),
+      nodesChangeMiddlewares,
+      edgesChangeMiddlewares,
+      onNodesChangeMiddlewareMap: nodesChangeMiddlewares,
+      onEdgesChangeMiddlewareMap: edgesChangeMiddlewares,
       panActivationKeyPressed: false,
       zoomActivationKeyPressed: false,
+      setNodes: this.setNodes,
+      setEdges: this.setEdges,
+      emitNodeChanges: this.emitNodeChanges,
+      emitEdgeChanges: this.emitEdgeChanges,
+      updateNodeInternals: this.updateNodeInternals,
     });
 
     this.nodesStore = new SignalStore<NodesSlice<NodeType>>({
@@ -373,6 +487,7 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
     this.edgesStore = new SignalStore<EdgesSlice<EdgeType>>({
       edges: [],
       edgeLookup: new Map(),
+      connectionLookup: new Map(),
       visibleEdgeIds: [],
       edgeGeometries: new Map(),
       version: 0,
@@ -389,6 +504,7 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
     this.connectionStore = new SignalStore<ConnectionSlice<NodeType>>({
       connection: idleConnection,
       clickStartHandle: null,
+      connectionClickStartHandle: null,
     });
 
     this.selectionStore = new SignalStore<SelectionSlice>({
@@ -399,42 +515,86 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
     });
   }
 
+  isDestroyed(): boolean {
+    return this.destroyed;
+  }
+
   syncEngineOptions(): void {
+    if (this.destroyed) {
+      return;
+    }
     const o = this.optionsStore.getState();
-    this.engine.updateOptions({
-      nodeOrigin: o.nodeOrigin,
-      nodeExtent: o.nodeExtent,
-      translateExtent: o.translateExtent,
-      minZoom: o.minZoom,
-      maxZoom: o.maxZoom,
-      elevateNodesOnSelect: o.elevateNodesOnSelect,
-      elevateEdgesOnSelect: o.elevateEdgesOnSelect,
-      zIndexMode: o.zIndexMode,
-      connectionMode: o.connectionMode,
-      snapToGrid: o.snapToGrid,
-      snapGrid: o.snapGrid,
-      nodesDraggable: o.nodesDraggable,
-      onlyRenderVisibleElements: o.onlyRenderVisibleElements,
-      autoPanSpeed: o.autoPanSpeed,
-      autoPanOnNodeDrag: o.autoPanOnNodeDrag,
-      autoPanOnConnect: o.autoPanOnConnect,
-      nodeDragThreshold: o.nodeDragThreshold,
-      connectionRadius: o.connectionRadius,
-      defaultEdgeType: o.defaultEdgeOptions?.type,
-    });
+    this.engine.updateOptions(
+      stripUndefined({
+        nodeOrigin: o.nodeOrigin,
+        nodeExtent: o.nodeExtent,
+        translateExtent: o.translateExtent,
+        minZoom: o.minZoom,
+        maxZoom: o.maxZoom,
+        elevateNodesOnSelect: o.elevateNodesOnSelect,
+        elevateEdgesOnSelect: o.elevateEdgesOnSelect,
+        zIndexMode: o.zIndexMode,
+        connectionMode: o.connectionMode,
+        snapToGrid: o.snapToGrid,
+        snapGrid: o.snapGrid,
+        nodesDraggable: o.nodesDraggable,
+        onlyRenderVisibleElements: o.onlyRenderVisibleElements,
+        autoPanSpeed: o.autoPanSpeed,
+        autoPanOnNodeDrag: o.autoPanOnNodeDrag,
+        autoPanOnConnect: o.autoPanOnConnect,
+        nodeDragThreshold: o.nodeDragThreshold,
+        connectionRadius: o.connectionRadius,
+        defaultEdgeType: o.defaultEdgeOptions?.type,
+      }),
+    );
   }
 
   setNodes = (nodes: NodeType[]): void => {
+    if (this.destroyed) {
+      return;
+    }
+    const prevLookup = this.nodesStore.getState().nodeLookup;
+    const userNodeMap = new Map<string, NodeType>();
+    for (const n of nodes) {
+      userNodeMap.set(n.id, n);
+    }
     const adopt = this.engine.setNodes(nodes) as {
       nodesInitialized: boolean;
       hasSelectedNodes: boolean;
       updatedNodes: string[];
     };
-    const internalNodes = this.engine.getInternalNodes() as InternalNode<NodeType>[];
+    const rawInternalNodes = this.engine.getInternalNodes() as InternalNode<NodeType>[];
     const nodeLookup = new Map<string, InternalNode<NodeType>>();
-    for (const n of internalNodes) {
-      nodeLookup.set(n.id, n);
+    const internalNodes = rawInternalNodes.map((inNode) => {
+      const userNode = userNodeMap.get(inNode.id);
+      inNode.internals.userNode = userNode;
+      nodeLookup.set(inNode.id, inNode);
+      return inNode;
+    });
+
+    const changedIds = new Set<string>();
+    for (const [id, nextNode] of nodeLookup) {
+      const prevNode = prevLookup.get(id);
+      if (
+        !prevNode ||
+        prevNode.internals.userNode !== nextNode.internals.userNode ||
+        prevNode.internals.positionAbsolute.x !== nextNode.internals.positionAbsolute.x ||
+        prevNode.internals.positionAbsolute.y !== nextNode.internals.positionAbsolute.y ||
+        prevNode.internals.z !== nextNode.internals.z ||
+        prevNode.measured.width !== nextNode.measured.width ||
+        prevNode.measured.height !== nextNode.measured.height ||
+        prevNode.selected !== nextNode.selected ||
+        prevNode.hidden !== nextNode.hidden
+      ) {
+        changedIds.add(id);
+      }
     }
+    for (const id of prevLookup.keys()) {
+      if (!nodeLookup.has(id)) {
+        changedIds.add(id);
+      }
+    }
+
     const cull = this.optionsStore.getState().onlyRenderVisibleElements;
     const visibleNodeIds = this.engine.getVisibleNodeIds(cull) as string[];
 
@@ -447,11 +607,19 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
       version: prev.version + 1,
     }));
 
+    if (changedIds.size > 0) {
+      this.pubSub.publishNodes(changedIds);
+    }
+
     this.refreshEdgeGeometries();
-    this.notifySelectionChangeIfNeeded();
+    this.flushQueuedFitView(adopt.nodesInitialized);
   };
 
   setEdges = (edges: EdgeType[]): void => {
+    if (this.destroyed) {
+      return;
+    }
+    const prevLookup = this.edgesStore.getState().edgeLookup;
     const opts = this.optionsStore.getState();
     const defaults = opts.defaultEdgeOptions;
     const normalized = defaults
@@ -459,9 +627,24 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
       : edges;
     this.engine.setEdges(normalized);
     const edgeLookup = new Map<string, EdgeType>();
-    for (const e of normalized) {
+    for (const e of edges) {
       edgeLookup.set(e.id, e);
     }
+    const connectionLookup = buildConnectionLookup(edges);
+
+    const changedIds = new Set<string>();
+    for (const [id, nextEdge] of edgeLookup) {
+      const prevEdge = prevLookup.get(id);
+      if (!prevEdge || prevEdge !== nextEdge) {
+        changedIds.add(id);
+      }
+    }
+    for (const id of prevLookup.keys()) {
+      if (!edgeLookup.has(id)) {
+        changedIds.add(id);
+      }
+    }
+
     const cull = opts.onlyRenderVisibleElements;
     const visibleEdgeIds = this.engine.getVisibleEdgeIds(cull) as string[];
     const geomList = this.engine.getEdgeGeometries(cull) as ComputedEdgeGeometry[];
@@ -471,17 +654,23 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
     }
 
     this.edgesStore.setState((prev) => ({
-      edges: normalized,
+      edges,
       edgeLookup,
+      connectionLookup,
       visibleEdgeIds,
       edgeGeometries,
       version: prev.version + 1,
     }));
 
-    this.notifySelectionChangeIfNeeded();
+    if (changedIds.size > 0) {
+      this.pubSub.publishEdges(changedIds);
+    }
   };
 
   refreshVisibility = (): void => {
+    if (this.destroyed) {
+      return;
+    }
     const cull = this.optionsStore.getState().onlyRenderVisibleElements;
     const visibleNodeIds = this.engine.getVisibleNodeIds(cull) as string[];
     this.nodesStore.setState({ visibleNodeIds });
@@ -489,6 +678,9 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
   };
 
   refreshEdgeGeometries = (): void => {
+    if (this.destroyed) {
+      return;
+    }
     const cull = this.optionsStore.getState().onlyRenderVisibleElements;
     const visibleEdgeIds = this.engine.getVisibleEdgeIds(cull) as string[];
     const geomList = this.engine.getEdgeGeometries(cull) as ComputedEdgeGeometry[];
@@ -504,16 +696,70 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
     }));
   };
 
-  updateNodeMeasurements = (items: MeasurementBatchItem[]): void => {
-    if (!items.length) {
+  updateNodeInternals = (
+    updates: Map<string, InternalNodeUpdate>,
+    options?: { triggerFitView?: boolean },
+  ): void => {
+    if (this.destroyed || updates.size === 0) {
       return;
     }
-    const changes = this.engine.updateNodeMeasurements(items) as NodeChange<NodeType>[];
-    const internalNodes = this.engine.getInternalNodes() as InternalNode<NodeType>[];
-    const nodeLookup = new Map<string, InternalNode<NodeType>>();
-    for (const n of internalNodes) {
-      nodeLookup.set(n.id, n);
+    const zoom = this.viewportStore.getState().transform[2] || 1;
+    const items: MeasurementBatchItem[] = [];
+    for (const { id, nodeElement, force } of updates.values()) {
+      const dims = getDimensions(nodeElement);
+      const nodeBounds = nodeElement.getBoundingClientRect();
+      items.push({
+        id,
+        width: dims.width,
+        height: dims.height,
+        handleBounds: {
+          source: getHandleBounds('source', nodeElement, nodeBounds, zoom, id),
+          target: getHandleBounds('target', nodeElement, nodeBounds, zoom, id),
+        },
+        force,
+      });
     }
+    this.updateNodeMeasurements(items, options);
+  };
+
+  updateNodeMeasurements = (
+    items: MeasurementBatchItem[],
+    options?: { triggerFitView?: boolean },
+  ): void => {
+    if (this.destroyed || !items.length) {
+      return;
+    }
+    const prevNodes = this.nodesStore.getState().nodes;
+    const userNodeMap = new Map<string, NodeType>();
+    for (const n of prevNodes) {
+      userNodeMap.set(n.id, n);
+    }
+    const prevLookup = this.nodesStore.getState().nodeLookup;
+
+    const changes = this.engine.updateNodeMeasurements(items) as NodeChange<NodeType>[];
+    const rawInternalNodes = this.engine.getInternalNodes() as InternalNode<NodeType>[];
+    const nodeLookup = new Map<string, InternalNode<NodeType>>();
+    const internalNodes = rawInternalNodes.map((inNode) => {
+      inNode.internals.userNode = userNodeMap.get(inNode.id);
+      nodeLookup.set(inNode.id, inNode);
+      return inNode;
+    });
+
+    const changedIds = new Set<string>(items.map((item) => item.id));
+    for (const [id, nextNode] of nodeLookup) {
+      const prevNode = prevLookup.get(id);
+      if (
+        !prevNode ||
+        prevNode.measured.width !== nextNode.measured.width ||
+        prevNode.measured.height !== nextNode.measured.height ||
+        prevNode.internals.positionAbsolute.x !== nextNode.internals.positionAbsolute.x ||
+        prevNode.internals.positionAbsolute.y !== nextNode.internals.positionAbsolute.y ||
+        prevNode.internals.handleBounds !== nextNode.internals.handleBounds
+      ) {
+        changedIds.add(id);
+      }
+    }
+
     const metrics = this.engine.getMetrics() as { nodesInitialized: boolean };
     const cull = this.optionsStore.getState().onlyRenderVisibleElements;
     const visibleNodeIds = this.engine.getVisibleNodeIds(cull) as string[];
@@ -527,38 +773,105 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
       version: prev.version + 1,
     }));
 
+    if (changedIds.size > 0) {
+      this.pubSub.publishNodes(changedIds);
+    }
+
     this.refreshEdgeGeometries();
 
     if (changes.length) {
       this.emitNodeChanges(changes);
     }
 
+    if (options?.triggerFitView !== false) {
+      this.flushQueuedFitView(metrics.nodesInitialized);
+    }
+  };
+
+  requestFitView = (options?: FitViewOptions<NodeType>): Promise<boolean> => {
+    const existingResolver = this.optionsStore.getState().fitViewResolver;
+    const resolver = existingResolver ?? withResolvers<boolean>();
+    this.optionsStore.setState({
+      fitViewQueued: true,
+      fitViewOptions: options,
+      fitViewResolver: resolver,
+    });
+    return resolver.promise;
+  };
+
+  flushQueuedFitView = (nodesInitialized: boolean): void => {
+    if (this.destroyed) {
+      return;
+    }
     const opts = this.optionsStore.getState();
-    if (opts.fitViewOnInit && !opts.fitViewDone && metrics.nodesInitialized && opts.panZoom) {
+    const shouldQueuedFit = opts.fitViewQueued;
+    const shouldInitFit = opts.fitViewOnInit && !opts.fitViewDone && nodesInitialized;
+    if ((!shouldQueuedFit && !shouldInitFit) || !opts.panZoom) {
+      return;
+    }
+
+    const fitOptions = opts.fitViewOptions;
+    const resolver = opts.fitViewResolver;
+
+    if (shouldQueuedFit) {
+      this.optionsStore.setState({ fitViewQueued: false, fitViewResolver: null });
+    } else if (shouldInitFit) {
       this.optionsStore.setState({ fitViewDone: true });
-      const targetVp = this.engine.computeFitView(opts.fitViewOptions) as Viewport | undefined;
-      if (targetVp) {
-        void opts.panZoom.setViewport(targetVp, {
-          duration: opts.fitViewOptions?.duration,
-          interpolate: opts.fitViewOptions?.interpolate,
-        });
-      }
+    }
+
+    let targetVp: Viewport | undefined;
+    try {
+      targetVp = this.engine.computeFitView(
+        stripUndefined({
+          padding: fitOptions?.padding,
+          includeHiddenNodes: fitOptions?.includeHiddenNodes,
+          minZoom: fitOptions?.minZoom,
+          maxZoom: fitOptions?.maxZoom,
+          nodeIds: fitOptions?.nodes?.map((n) => n.id),
+        }),
+      ) as Viewport | undefined;
+    } catch {
+      resolver?.resolve(false);
+      return;
+    }
+
+    if (!targetVp) {
+      resolver?.resolve(false);
+      return;
+    }
+
+    const promise = opts.panZoom.setViewport(targetVp, {
+      duration: fitOptions?.duration,
+      interpolate: fitOptions?.interpolate,
+      ease: fitOptions?.ease,
+    });
+
+    if (resolver) {
+      void promise.then(
+        (ok) => resolver.resolve(ok),
+        () => resolver.resolve(false),
+      );
     }
   };
 
   setViewportState = (vp: Viewport): void => {
+    if (this.destroyed) {
+      return;
+    }
     this.viewportStore.setState({
       viewport: vp,
       transform: [vp.x, vp.y, vp.zoom],
     });
-    if (this.optionsStore.getState().onlyRenderVisibleElements) {
+    const opts = this.optionsStore.getState();
+    if (opts.onlyRenderVisibleElements) {
       this.refreshVisibility();
     }
-    this.optionsStore.getState().onViewportChange?.(vp);
+    opts.onViewportChange?.(vp);
+    opts.onViewportChangeHook?.(vp);
   };
 
   emitNodeChanges = (changes: NodeChange<NodeType>[]): void => {
-    if (!changes.length) {
+    if (this.destroyed || !changes.length) {
       return;
     }
     const opts = this.optionsStore.getState();
@@ -577,7 +890,7 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
   };
 
   emitEdgeChanges = (changes: EdgeChange<EdgeType>[]): void => {
-    if (!changes.length) {
+    if (this.destroyed || !changes.length) {
       return;
     }
     const opts = this.optionsStore.getState();
@@ -610,7 +923,9 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
     if (edgeChanges.length) {
       this.emitEdgeChanges(edgeChanges);
     }
-    this.selectionStore.setState({ nodesSelectionActive: false });
+    if (!params?.nodes) {
+      this.selectionStore.setState({ nodesSelectionActive: false });
+    }
   };
 
   addSelectedNodes = (nodeIds: string[]): void => {
@@ -666,12 +981,16 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
     if (changes.length) {
       this.emitEdgeChanges(changes);
     }
+    this.selectionStore.setState({ nodesSelectionActive: false });
   };
 
   deleteElements = async (params: {
     nodes?: (NodeType | { id: string })[];
     edges?: (EdgeType | { id: string })[];
   }): Promise<{ deletedNodes: NodeType[]; deletedEdges: EdgeType[] }> => {
+    if (this.destroyed) {
+      return { deletedNodes: [], deletedEdges: [] };
+    }
     const opts = this.optionsStore.getState();
     const res = this.engine.deleteElements(
       (params.nodes ?? []).map((n) => n.id),
@@ -711,6 +1030,9 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
     type?: HandleType;
     handleId?: string | null;
   }): NodeConnection[] => {
+    if (this.destroyed) {
+      return [];
+    }
     return this.engine.getNodeConnections(
       params.nodeId,
       params.type,
@@ -719,33 +1041,39 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
   };
 
   updateConnection = (connection: ConnectionState<InternalNode<NodeType>>): void => {
+    const previous = this.connectionStore.getState().connection;
     this.connectionStore.setState({ connection });
+    this.pubSub.publishConnection(previous, connection);
+  };
+
+  updateConnectionClickStart = (
+    clickStartHandle: { nodeId: string; id: string | null; type: HandleType } | null,
+  ): void => {
+    this.connectionStore.setState({
+      clickStartHandle,
+      connectionClickStartHandle: clickStartHandle,
+    });
+    this.pubSub.publishConnectionClickStart();
   };
 
   cancelConnection = (): void => {
-    this.engine.cancelConnection();
-    this.connectionStore.setState({ connection: idleConnection });
-  };
-
-  private notifySelectionChangeIfNeeded(): void {
-    const selectedNodes = this.nodesStore.getState().nodes.filter((n) => n.selected);
-    const selectedEdges = this.edgesStore.getState().edges.filter((e) => e.selected);
-    const nKey = selectedNodes.map((n) => n.id).join(',');
-    const eKey = selectedEdges.map((e) => e.id).join(',');
-    if (nKey === this.lastSelectedNodeIds && eKey === this.lastSelectedEdgeIds) {
-      return;
+    if (!this.destroyed) {
+      this.engine.cancelConnection();
     }
-    this.lastSelectedNodeIds = nKey;
-    this.lastSelectedEdgeIds = eKey;
-    const opts = this.optionsStore.getState();
-    opts.onSelectionChangeHandlers.forEach((fn) => fn({ nodes: selectedNodes, edges: selectedEdges }));
-  }
+    const previous = this.connectionStore.getState().connection;
+    this.connectionStore.setState({ connection: idleConnection });
+    this.pubSub.publishConnection(previous, idleConnection);
+  };
 
   destroy(): void {
     if (this.destroyed) {
       return;
     }
     this.destroyed = true;
+    const resolver = this.optionsStore.getState().fitViewResolver;
+    if (resolver) {
+      resolver.resolve(false);
+    }
     this.optionsStore.getState().panZoom?.destroy();
     this.engine.free();
   }

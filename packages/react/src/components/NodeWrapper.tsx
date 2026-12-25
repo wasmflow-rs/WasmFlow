@@ -6,22 +6,36 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from 'react';
 import {
-  getDimensions,
-  getHandleBounds,
+  errorMessages,
+  getNodeDimensions,
+  isInputDOMNode,
+  nodeHasDimensions,
   WasmDrag,
   type NodeChange,
   type NodeDragItem,
+  type Rect,
 } from '@wasmflow/system';
 import { NodeIdContext, useStoreApi } from '../contexts';
-import { useMoveSelectedNodes, useNodesStore, useOptionsStore } from '../hooks';
+import {
+  useInternalNode,
+  useMoveSelectedNodes,
+  useNodeObserver,
+  useOptionsStore,
+} from '../hooks';
+import { getNodeInlineStyleDimensions } from '../utils/general';
 import type { Node } from '../types';
 
-function NodeWrapperComponent({ id }: { id: string }) {
+function NodeWrapperComponent({
+  id,
+  resizeObserver,
+}: {
+  id: string;
+  resizeObserver: ResizeObserver | null;
+}) {
   const store = useStoreApi();
-  const nodeRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<WasmDrag | null>(null);
 
-  const internalNode = useNodesStore((s) => s.nodeLookup.get(id));
+  const internalNode = useInternalNode(id);
   const nodeTypes = useOptionsStore((s) => s.nodeTypes);
   const rfId = useOptionsStore((s) => s.rfId);
   const nodesDraggable = useOptionsStore((s) => s.nodesDraggable);
@@ -30,50 +44,43 @@ function NodeWrapperComponent({ id }: { id: string }) {
   const elementsSelectable = useOptionsStore((s) => s.elementsSelectable);
   const disableKeyboardA11y = useOptionsStore((s) => s.disableKeyboardA11y);
   const noDragClassName = useOptionsStore((s) => s.noDragClassName);
+  const noPanClassName = useOptionsStore((s) => s.noPanClassName);
   const moveSelectedNodes = useMoveSelectedNodes();
 
-  const measureNode = (force = false) => {
-    const el = nodeRef.current;
-    if (!el) {
-      return;
-    }
-    const dims = getDimensions(el);
-    const zoom = store.viewportStore.getState().transform[2] || 1;
-    const nodeBounds = el.getBoundingClientRect();
-    store.updateNodeMeasurements([
-      {
-        id,
-        width: dims.width,
-        height: dims.height,
-        handleBounds: {
-          source: getHandleBounds('source', el, nodeBounds, zoom, id),
-          target: getHandleBounds('target', el, nodeBounds, zoom, id),
-        },
-        force,
-      },
-    ]);
-  };
+  let nodeType = internalNode?.type || 'default';
+  let NodeComponent = nodeTypes[nodeType];
+  if (internalNode && NodeComponent === undefined) {
+    store.optionsStore.getState().onError?.('003', errorMessages.error003(nodeType));
+    nodeType = 'default';
+    NodeComponent = nodeTypes.default;
+  }
+
+  const hasDimensions = internalNode ? nodeHasDimensions(internalNode) : false;
+
+  const fallbackNode =
+    internalNode ??
+    ({
+      id,
+      position: { x: 0, y: 0 },
+      data: {},
+      type: nodeType,
+      measured: {},
+      internals: { positionAbsolute: { x: 0, y: 0 }, z: 0, isParent: false },
+    } as NonNullable<typeof internalNode>);
+
+  const nodeRef = useNodeObserver({
+    node: fallbackNode,
+    nodeType,
+    hasDimensions,
+    resizeObserver,
+  });
 
   useEffect(() => {
     const el = nodeRef.current;
-    if (!el) {
+    if (!el || !internalNode) {
       return;
     }
-    measureNode(true);
-    if (typeof ResizeObserver === 'undefined') {
-      return;
-    }
-    const ro = new ResizeObserver(() => measureNode(false));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [id, internalNode?.type]);
-
-  useEffect(() => {
-    const el = nodeRef.current;
-    if (!el) {
-      return;
-    }
-    const isDraggable = internalNode?.draggable ?? nodesDraggable;
+    const isDraggable = internalNode.draggable ?? nodesDraggable;
     if (!isDraggable) {
       dragRef.current?.destroy();
       dragRef.current = null;
@@ -85,8 +92,8 @@ function NodeWrapperComponent({ id }: { id: string }) {
     dragRef.current.update({
       nodeId: id,
       noDragClassName,
-      handleSelector: internalNode?.dragHandle,
-      isSelectable: internalNode?.selectable ?? elementsSelectable,
+      handleSelector: internalNode.dragHandle,
+      isSelectable: internalNode.selectable ?? elementsSelectable,
       getPaneElement: () => store.optionsStore.getState().paneNode,
       getMultiSelectionActive: () => store.selectionStore.getState().multiSelectionActive,
       getAutoPanOnNodeDrag: () => store.optionsStore.getState().autoPanOnNodeDrag,
@@ -128,6 +135,7 @@ function NodeWrapperComponent({ id }: { id: string }) {
     nodesDraggable,
     elementsSelectable,
     noDragClassName,
+    nodeRef,
     store,
   ]);
 
@@ -142,15 +150,18 @@ function NodeWrapperComponent({ id }: { id: string }) {
     return null;
   }
 
-  const userNode = store.nodesStore.getState().nodes.find((n) => n.id === id) ?? (internalNode as unknown as Node);
-  const type = internalNode.type ?? 'default';
-  const NodeComponent = nodeTypes[type] ?? nodeTypes.default;
+  const userNode =
+    internalNode.internals.userNode ??
+    store.nodesStore.getState().nodes.find((n) => n.id === id) ??
+    (internalNode as unknown as Node);
   const isSelectable = internalNode.selectable ?? elementsSelectable;
   const isDraggable = internalNode.draggable ?? nodesDraggable;
   const isConnectable = internalNode.connectable ?? nodesConnectable;
   const isDeletable = internalNode.deletable ?? true;
-  const isFocusable = nodesFocusable && isSelectable;
+  const isFocusable = internalNode.focusable ?? (nodesFocusable && isSelectable);
   const pos = internalNode.internals.positionAbsolute;
+  const nodeDimensions = getNodeDimensions(internalNode);
+  const inlineDimensions = getNodeInlineStyleDimensions(internalNode);
 
   const onClick = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (isSelectable) {
@@ -167,6 +178,10 @@ function NodeWrapperComponent({ id }: { id: string }) {
     store.optionsStore.getState().onNodeMouseEnter?.(event, userNode);
   };
 
+  const onMouseMove = (event: ReactMouseEvent<HTMLDivElement>) => {
+    store.optionsStore.getState().onNodeMouseMove?.(event, userNode);
+  };
+
   const onMouseLeave = (event: ReactMouseEvent<HTMLDivElement>) => {
     store.optionsStore.getState().onNodeMouseLeave?.(event, userNode);
   };
@@ -175,8 +190,41 @@ function NodeWrapperComponent({ id }: { id: string }) {
     store.optionsStore.getState().onNodeContextMenu?.(event, userNode);
   };
 
+  const onFocus = () => {
+    const el = nodeRef.current;
+    if (disableKeyboardA11y || !el) {
+      return;
+    }
+    try {
+      if (!el.matches(':focus-visible')) {
+        return;
+      }
+    } catch {
+      // ignore if selector unsupported
+    }
+    const opts = store.optionsStore.getState();
+    if (!opts.autoPanOnNodeFocus || !opts.panZoom) {
+      return;
+    }
+    const { width, height, transform } = store.viewportStore.getState();
+    const query: Rect = { x: 0, y: 0, width, height };
+    const inside = store.engine.getNodesInside(query, true, true) as string[];
+    if (!inside.includes(id)) {
+      const target = store.engine.computeSetCenter(
+        pos.x + nodeDimensions.width / 2,
+        pos.y + nodeDimensions.height / 2,
+        transform[2],
+      ) as { x: number; y: number; zoom: number };
+      void opts.panZoom.setViewport(target);
+    }
+  };
+
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (disableKeyboardA11y || event.target !== nodeRef.current) {
+    if (
+      disableKeyboardA11y ||
+      isInputDOMNode(event.nativeEvent) ||
+      event.target !== nodeRef.current
+    ) {
       return;
     }
     if (event.key === 'Enter' || event.key === ' ') {
@@ -221,8 +269,8 @@ function NodeWrapperComponent({ id }: { id: string }) {
 
   const className = [
     'wasm-flow__node',
-    `wasm-flow__node-${type}`,
-    'nopan',
+    `wasm-flow__node-${nodeType}`,
+    isDraggable ? noPanClassName : '',
     isSelectable ? 'selectable' : '',
     isDraggable ? 'draggable' : '',
     internalNode.selected ? 'selected' : '',
@@ -235,6 +283,7 @@ function NodeWrapperComponent({ id }: { id: string }) {
 
   return (
     <div
+      {...userNode.domAttributes}
       ref={nodeRef}
       data-id={id}
       data-testid={`wf__node-${id}`}
@@ -242,28 +291,29 @@ function NodeWrapperComponent({ id }: { id: string }) {
       style={{
         zIndex: internalNode.internals.z,
         transform: `translate(${pos.x}px, ${pos.y}px)`,
-        width: internalNode.width,
-        height: internalNode.height,
         ...internalNode.style,
+        ...inlineDimensions,
       }}
       tabIndex={isFocusable && !disableKeyboardA11y ? 0 : undefined}
-      role={isFocusable ? 'group' : undefined}
+      role={userNode.ariaRole ?? (isFocusable ? 'group' : undefined)}
       aria-roledescription="node"
       aria-label={internalNode.ariaLabel}
       aria-describedby={disableKeyboardA11y ? undefined : `wasm-flow__node-desc-${rfId}`}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
       onMouseEnter={onMouseEnter}
+      onMouseMove={onMouseMove}
       onMouseLeave={onMouseLeave}
       onContextMenu={onContextMenu}
-      onKeyDown={onKeyDown}
+      onKeyDown={isFocusable ? onKeyDown : undefined}
+      onFocus={isFocusable ? onFocus : undefined}
     >
       <NodeIdContext.Provider value={id}>
         {NodeComponent ? (
           <NodeComponent
             id={id}
             data={internalNode.data}
-            type={type}
+            type={nodeType}
             selected={Boolean(internalNode.selected)}
             isConnectable={isConnectable}
             dragging={Boolean(internalNode.dragging)}

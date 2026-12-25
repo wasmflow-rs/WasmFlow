@@ -1,0 +1,5 @@
+import type { BezierEdgeProps } from '../../types/index.js';
+declare const BezierEdge: import("svelte").Component<BezierEdgeProps, {}, "">;
+type BezierEdge = ReturnType<typeof BezierEdge>;
+export default BezierEdge;
+//# sourceMappingURL=BezierEdge.svelte.d.ts.map

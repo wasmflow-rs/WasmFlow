@@ -1,0 +1,1 @@
+{"version":3,"file":"DefaultNode.svelte.d.ts","sourceRoot":"","sources":["../../../src/lib/components/nodes/DefaultNode.svelte"],"names":[],"mappings":"AAKE,OAAO,KAAK,EAAE,SAAS,EAAE,MAAM,sBAAsB,CAAC;AAkBxD,QAAA,MAAM,WAAW,+CAAwC,CAAC;AAC1D,KAAK,WAAW,GAAG,UAAU,CAAC,OAAO,WAAW,CAAC,CAAC;AAClD,eAAe,WAAW,CAAC"}

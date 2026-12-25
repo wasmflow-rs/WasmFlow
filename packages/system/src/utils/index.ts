@@ -1,4 +1,5 @@
 import type {
+  AddEdgeOptions,
   Align,
   Connection,
   ControlPosition,
@@ -12,10 +13,12 @@ import type {
   InternalNodeBase,
   MarkerProps,
   NodeBase,
+  NodeLookup,
   NodeOrigin,
-  OnError,
+  OnBeforeDeleteBase,
   Padding,
   Position,
+  ReconnectEdgeOptions,
   Rect,
   ResizeParams,
   SnapGrid,
@@ -29,6 +32,15 @@ import { getWasm } from '../wasm';
 export * from './constants';
 export * from './dom';
 export * from './events';
+export * from './general';
+export * from './connections';
+export * from './elements-data';
+export * from './graph';
+export * from './store';
+
+import { errorMessages } from './constants';
+import { boxToRect, getBoundsOfBoxes, nodeToBox } from './general';
+import { isInternalNodeBase } from './graph';
 
 export type GetBezierPathParams = {
   sourceX: number;
@@ -210,37 +222,57 @@ export function getEdgeId(params: Connection | EdgeBase): string {
 export function addEdge<EdgeType extends EdgeBase = EdgeBase>(
   edgeParams: EdgeType | Connection,
   edges: EdgeType[],
-  options?: { onError?: OnError },
+  options?: AddEdgeOptions,
 ): EdgeType[] {
-  const res = getWasm().addEdge(edgeParams, edges) as {
+  if (!edgeParams.source || !edgeParams.target) {
+    options?.onError?.('006', errorMessages.error006());
+    return edges;
+  }
+
+  const edgeIdGenerator = options?.getEdgeId || getEdgeId;
+  const candidate = isEdgeBase(edgeParams)
+    ? { ...edgeParams }
+    : ({ ...edgeParams, id: edgeIdGenerator(edgeParams) } as EdgeType);
+
+  const res = getWasm().addEdge(candidate, edges) as {
     items: EdgeType[];
     diagnostic?: { id: string; message: string } | null;
+    changed: boolean;
   };
   if (res.diagnostic) {
     options?.onError?.(res.diagnostic.id, res.diagnostic.message);
   }
-  return res.items;
+  return res.changed ? res.items : edges;
 }
 
 export function reconnectEdge<EdgeType extends EdgeBase = EdgeBase>(
   oldEdge: EdgeType,
   newConnection: Connection,
   edges: EdgeType[],
-  options?: { shouldReplaceId?: boolean; onError?: OnError },
+  options: ReconnectEdgeOptions = { shouldReplaceId: true },
 ): EdgeType[] {
+  if (!newConnection.source || !newConnection.target) {
+    options.onError?.('006', errorMessages.error006());
+    return edges;
+  }
+
+  const shouldReplaceId = options.shouldReplaceId ?? true;
+  const customEdgeId = shouldReplaceId && options.getEdgeId ? options.getEdgeId(newConnection) : undefined;
   const res = getWasm().reconnectEdge(
     oldEdge,
     newConnection,
     edges,
-    options?.shouldReplaceId ?? true,
+    shouldReplaceId,
+    customEdgeId,
   ) as {
     items: EdgeType[];
     diagnostic?: { id: string; message: string } | null;
+    changed: boolean;
   };
   if (res.diagnostic) {
-    options?.onError?.(res.diagnostic.id, res.diagnostic.message);
+    options.onError?.(res.diagnostic.id, res.diagnostic.message);
   }
-  return res.items;
+  return res.changed ? res.items : edges;
 }
 
 export function getMarkerId(marker: EdgeMarkerType | undefined, id?: string | null): string {
@@ -268,22 +300,44 @@ export function createMarkerIds(
   ) as MarkerProps[];
 }
 
-export function getViewportForBounds(
-  bounds: Rect,
-  width: number,
-  height: number,
-  minZoom = 0,
-  maxZoom = Infinity,
-  padding: Padding = 0,
-): Viewport {
-  return getWasm().getViewportForBounds(bounds, width, height, minZoom, maxZoom, padding) as Viewport;
-}
+export type GetNodesBoundsParams<NodeType extends NodeBase = NodeBase> = {
+  nodeOrigin?: NodeOrigin;
+  nodeLookup?: NodeLookup<InternalNodeBase<NodeType>>;
+};
 
 export function getNodesBounds<NodeType extends NodeBase = NodeBase>(
-  nodes: NodeType[],
-  params?: { nodeOrigin?: NodeOrigin },
+  nodes: (NodeType | InternalNodeBase<NodeType> | string)[],
+  params: GetNodesBoundsParams<NodeType> = { nodeOrigin: [0, 0] },
 ): Rect {
-  return getWasm().getNodesBounds(nodes, params?.nodeOrigin) as Rect;
+  if (nodes.length === 0) {
+    return { x: 0, y: 0, width: 0, height: 0 };
+  }
+
+  if (!params.nodeLookup) {
+    const concreteNodes = nodes.filter((n): n is NodeType | InternalNodeBase<NodeType> => typeof n !== 'string');
+    if (concreteNodes.length === 0) {
+      return { x: 0, y: 0, width: 0, height: 0 };
+    }
+    return getWasm().getNodesBounds(concreteNodes, params.nodeOrigin) as Rect;
+  }
+
+  let hasNode = false;
+  let box = { x: Infinity, y: Infinity, x2: -Infinity, y2: -Infinity };
+  for (const nodeOrId of nodes) {
+    const currentNode =
+      typeof nodeOrId === 'string'
+        ? params.nodeLookup.get(nodeOrId)
+        : !isInternalNodeBase(nodeOrId)
+          ? params.nodeLookup.get(nodeOrId.id)
+          : nodeOrId;
+    if (!currentNode) {
+      continue;
+    }
+    hasNode = true;
+    box = getBoundsOfBoxes(box, nodeToBox(currentNode, params.nodeOrigin));
+  }
+
+  return hasNode ? boxToRect(box) : { x: 0, y: 0, width: 0, height: 0 };
 }
 
 export function getIncomers<NodeType extends NodeBase = NodeBase, EdgeType extends EdgeBase = EdgeBase>(
@@ -313,17 +367,50 @@ export function getConnectedEdges<NodeType extends NodeBase = NodeBase, EdgeType
 }
 
 export function getElementsToRemove<NodeType extends NodeBase = NodeBase, EdgeType extends EdgeBase = EdgeBase>(params: {
-  nodesToRemove?: (Partial<NodeType> & { id: string })[];
-  edgesToRemove?: (Partial<EdgeType> & { id: string })[];
+  nodesToRemove?: Partial<NodeType>[];
+  edgesToRemove?: Partial<EdgeType>[];
   nodes: NodeType[];
   edges: EdgeType[];
-}): { nodes: NodeType[]; edges: EdgeType[] } {
-  return getWasm().getElementsToRemove(
-    (params.nodesToRemove ?? []).map((n) => n.id),
-    (params.edgesToRemove ?? []).map((e) => e.id),
+  onBeforeDelete?: undefined;
+}): { nodes: NodeType[]; edges: EdgeType[] };
+export function getElementsToRemove<NodeType extends NodeBase = NodeBase, EdgeType extends EdgeBase = EdgeBase>(params: {
+  nodesToRemove?: Partial<NodeType>[];
+  edgesToRemove?: Partial<EdgeType>[];
+  nodes: NodeType[];
+  edges: EdgeType[];
+  onBeforeDelete: OnBeforeDeleteBase<NodeType, EdgeType>;
+}): Promise<{ nodes: NodeType[]; edges: EdgeType[] }>;
+export function getElementsToRemove<NodeType extends NodeBase = NodeBase, EdgeType extends EdgeBase = EdgeBase>(params: {
+  nodesToRemove?: Partial<NodeType>[];
+  edgesToRemove?: Partial<EdgeType>[];
+  nodes: NodeType[];
+  edges: EdgeType[];
+  onBeforeDelete?: OnBeforeDeleteBase<NodeType, EdgeType>;
+}): { nodes: NodeType[]; edges: EdgeType[] } | Promise<{ nodes: NodeType[]; edges: EdgeType[] }> {
+  const nodeIds = (params.nodesToRemove ?? [])
+    .map((n) => n.id)
+    .filter((id): id is string => typeof id === 'string');
+  const edgeIds = (params.edgesToRemove ?? [])
+    .map((e) => e.id)
+    .filter((id): id is string => typeof id === 'string');
+
+  const result = getWasm().getElementsToRemove(
+    nodeIds,
+    edgeIds,
     params.nodes,
     params.edges,
   ) as { nodes: NodeType[]; edges: EdgeType[] };
+
+  if (!params.onBeforeDelete) {
+    return result;
+  }
+
+  return Promise.resolve(params.onBeforeDelete(result)).then((res) => {
+    if (typeof res === 'boolean') {
+      return res ? result : { nodes: [], edges: [] };
+    }
+    return res;
+  });
 }
 
 export function getNodeToolbarTransform(
@@ -344,15 +431,6 @@ export function getEdgeToolbarTransform(
   alignY: EdgeToolbarAlignY = 'center',
 ): string {
   return getWasm().getEdgeToolbarTransform(x, y, zoom, alignX, alignY);
-}
-
-export function calcAutoPan(
-  pos: XYPosition,
-  bounds: Dimensions,
-  speed = 15,
-  distance = 40,
-): [number, number] {
-  return getWasm().calcAutoPan(pos, bounds, speed, distance) as [number, number];
 }
 
 export function snapPosition(position: XYPosition, snapGrid: SnapGrid = [1, 1]): XYPosition {
@@ -413,8 +491,4 @@ export function isEdgeBase<EdgeType extends EdgeBase = EdgeBase>(element: unknow
     'source' in (element as object) &&
     'target' in (element as object)
   );
-}
-
-export function getConnectionStatus(isValid: boolean | null): 'valid' | 'invalid' | null {
-  return isValid === null ? null : isValid ? 'valid' : 'invalid';
 }

@@ -1,0 +1,1 @@
+{"version":3,"file":"EdgeWrapper.svelte.d.ts","sourceRoot":"","sources":["../../../src/lib/components/EdgeWrapper/EdgeWrapper.svelte"],"names":[],"mappings":"AAGE,OAAO,KAAK,EAAE,SAAS,EAAE,MAAM,QAAQ,CAAC;AAczC,KAAK,gBAAgB,GAAI;IAAE,EAAE,EAAE,MAAM,CAAA;CAAE,CAAC;AAsHzC,QAAA,MAAM,WAAW,qCAAwC,CAAC;AAC1D,KAAK,WAAW,GAAG,UAAU,CAAC,OAAO,WAAW,CAAC,CAAC;AAClD,eAAe,WAAW,CAAC"}

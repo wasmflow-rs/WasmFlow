@@ -5,29 +5,51 @@ import {
   addEdge,
   applyEdgeChanges,
   applyNodeChanges,
+  areSetsEqual,
+  boxToRect,
+  clampPosition,
   ConnectionMode,
+  createDevWarn,
   createMarkerIds,
+  DEV_WARN,
+  errorMessages,
   getBezierPath,
+  getBoundsOfBoxes,
+  getBoundsOfRects,
   getConnectedEdges,
+  getConnectionLookupKey,
+  getConnectionStatus,
   getDimensionsAfterResize,
   getEdgeId,
   getEdgeToolbarTransform,
+  getElementsData,
   getElementsToRemove,
   getIncomers,
   getMarkerId,
+  getNodeDimensions,
   getNodesBounds,
   getNodeToolbarTransform,
   getOutgoers,
+  getOverlappingArea,
   getSimpleBezierPath,
   getSmoothStepPath,
   getStepPath,
   getStraightPath,
   getViewportForBounds,
   initWasmSync,
+  isAttributionVisible,
+  isRectFullyOverlapped,
   MarkerType,
+  mergeAriaLabelConfig,
+  nodeHasDimensions,
+  nodeToBox,
+  nodeToRect,
   Position,
   reconnectEdge,
+  rectToBox,
+  shallowElementData,
   WasmFlowEngine,
+  withResolvers,
 } from '../index';
 
 beforeAll(() => {
@@ -205,6 +227,65 @@ describe('@wasmflow/system WASM parity', () => {
     expect(startConn).toBeTruthy();
     engine.cancelConnection();
 
+    engine.free();
+  });
+
+  it('exposes complete errorMessages, elements-data, geometry, devWarn, and panzoom transition sampling', async () => {
+    for (let i = 1; i <= 16; i++) {
+      const key = `error${String(i).padStart(3, '0')}` as keyof typeof errorMessages;
+      expect(typeof errorMessages[key]).toBe('function');
+    }
+    expect(errorMessages.error001('svelte')).toContain('SvelteFlowProvider');
+    expect(errorMessages.error016('e9')).toContain('e9');
+    expect(typeof createDevWarn('Test', 'https://example.com/')).toBe('function');
+    expect(typeof DEV_WARN).toBe('function');
+    expect(isAttributionVisible('react')).toBe(true);
+
+    const els = new Map([
+      ['1', { id: '1', type: 'default', data: { label: 'one' } }],
+      ['2', { id: '2', type: 'input', data: { label: 'two' } }],
+    ]);
+    const single = getElementsData('1', (id) => els.get(id));
+    expect(single).toEqual({ id: '1', type: 'default', data: { label: 'one' } });
+    expect(getElementsData('missing', (id) => els.get(id))).toBeNull();
+    const list = getElementsData(['1', 'missing', '2'], (id) => els.get(id));
+    expect(list).toHaveLength(2);
+    expect(shallowElementData(single, { id: '1', type: 'default', data: (single as { data: unknown }).data })).toBe(true);
+
+    expect(getConnectionLookupKey('n1', 'source', 'h1')).toBe('n1-source-h1');
+    expect(getConnectionStatus(true)).toBe('valid');
+    expect(getConnectionStatus(false)).toBe('invalid');
+    expect(getConnectionStatus(null)).toBeNull();
+
+    const r1 = { x: 0, y: 0, width: 10, height: 10 };
+    const r2 = { x: 5, y: 5, width: 10, height: 10 };
+    expect(rectToBox(r1)).toEqual({ x: 0, y: 0, x2: 10, y2: 10 });
+    expect(boxToRect({ x: 0, y: 0, x2: 10, y2: 10 })).toEqual(r1);
+    expect(getBoundsOfBoxes(rectToBox(r1), rectToBox(r2))).toEqual({ x: 0, y: 0, x2: 15, y2: 15 });
+    expect(getBoundsOfRects(r1, r2)).toEqual({ x: 0, y: 0, width: 15, height: 15 });
+    expect(getOverlappingArea(r1, r2)).toBe(25);
+    expect(isRectFullyOverlapped(100, r1)).toBe(true);
+    expect(isRectFullyOverlapped(0, { x: 0, y: 0, width: 0, height: 0 })).toBe(false);
+    expect(clampPosition({ x: 200, y: -5 }, [[0, 0], [100, 100]], { width: 20, height: 10 })).toEqual({ x: 80, y: 0 });
+    expect(getNodeDimensions({ initialWidth: 120, initialHeight: 60 })).toEqual({ width: 120, height: 60 });
+    expect(nodeHasDimensions({ id: 'a', position: { x: 0, y: 0 }, data: {}, initialWidth: 1, initialHeight: 1 })).toBe(true);
+    expect(nodeToRect({ id: 'a', position: { x: 5, y: 6 }, data: {}, width: 10, height: 20 })).toEqual({ x: 5, y: 6, width: 10, height: 20 });
+    expect(nodeToBox({ id: 'a', position: { x: 5, y: 6 }, data: {}, width: 10, height: 20 })).toEqual({ x: 5, y: 6, x2: 15, y2: 26 });
+    expect(areSetsEqual(new Set(['a', 'b']), new Set(['b', 'a']))).toBe(true);
+    expect(mergeAriaLabelConfig({ 'controls.ariaLabel': 'Custom' })['controls.ariaLabel']).toBe('Custom');
+
+    const deferred = withResolvers<number>();
+    deferred.resolve(42);
+    await expect(deferred.promise).resolves.toBe(42);
+
+    const engine = new WasmFlowEngine({});
+    engine.setViewportSize(800, 600);
+    engine.startViewportTransition({ x: -200, y: -100, zoom: 2 }, 500, 'linear', 0);
+    const sampled = engine.sampleTransitionAt(0.5) as { x: number; y: number; zoom: number };
+    expect(sampled).toEqual({ x: -100, y: -50, zoom: 1.5 });
+    expect(engine.finishViewportTransition()).toEqual({ x: -200, y: -100, zoom: 2 });
+    expect(engine.syncViewport({ x: 10, y: 20, zoom: 1 })).toBe(true);
+    expect(engine.getViewport()).toEqual({ x: 10, y: 20, zoom: 1 });
     engine.free();
   });
 });

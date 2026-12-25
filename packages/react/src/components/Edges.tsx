@@ -1,4 +1,4 @@
-import { memo, type CSSProperties, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import {
   getBezierPath,
   getSimpleBezierPath,
@@ -6,66 +6,95 @@ import {
   getStepPath,
   getStraightPath,
   type Position,
+  type Rect,
 } from '@wasmflow/system';
-import type { EdgeProps } from '../types';
+import type { BaseEdgeProps, EdgeProps, EdgeTextProps } from '../types';
 
-export function EdgeText({
+const defaultLabelBgPadding: [number, number] = [2, 4];
+
+function EdgeTextComponent({
   x,
   y,
   label,
   labelStyle,
   labelShowBg = true,
   labelBgStyle,
-  labelBgPadding = [2, 4],
+  labelBgPadding = defaultLabelBgPadding,
   labelBgBorderRadius = 2,
-}: {
-  x: number;
-  y: number;
-  label?: ReactNode;
-  labelStyle?: CSSProperties;
-  labelShowBg?: boolean;
-  labelBgStyle?: CSSProperties;
-  labelBgPadding?: [number, number];
-  labelBgBorderRadius?: number;
-}) {
+  children,
+  className,
+  ...rest
+}: EdgeTextProps) {
+  const [edgeTextBbox, setEdgeTextBbox] = useState<Rect>({ x: 1, y: 0, width: 0, height: 0 });
+  const edgeTextRef = useRef<SVGTextElement | null>(null);
+
+  useEffect(() => {
+    const el = edgeTextRef.current;
+    if (!el || !label) {
+      return;
+    }
+    if (typeof el.getBBox === 'function') {
+      try {
+        const textBbox = el.getBBox();
+        setEdgeTextBbox({
+          x: textBbox.x,
+          y: textBbox.y,
+          width: textBbox.width,
+          height: textBbox.height,
+        });
+        return;
+      } catch {
+        // Fall through to deterministic estimate in environments without SVG layout (e.g., jsdom).
+      }
+    }
+    const text = typeof label === 'string' || typeof label === 'number' ? String(label) : null;
+    setEdgeTextBbox({
+      x: 0,
+      y: 0,
+      width: text ? Math.max(text.length * 6.2, 1) : 48,
+      height: 14,
+    });
+  }, [label]);
+
   if (!label) {
     return null;
   }
-  const text = typeof label === 'string' || typeof label === 'number' ? String(label) : null;
-  const estWidth = text ? text.length * 6.2 + labelBgPadding[0] * 2 : 48;
-  const estHeight = 14 + labelBgPadding[1] * 2;
 
   return (
     <g
-      transform={`translate(${x}, ${y})`}
-      className="wasm-flow__edge-textwrapper"
+      transform={`translate(${x - edgeTextBbox.width / 2} ${y - edgeTextBbox.height / 2})`}
+      className={['wasm-flow__edge-textwrapper', className].filter(Boolean).join(' ')}
+      visibility={edgeTextBbox.width ? 'visible' : 'hidden'}
+      {...rest}
     >
       {labelShowBg && (
         <rect
-          width={estWidth}
-          height={estHeight}
-          x={-estWidth / 2}
-          y={-estHeight / 2}
+          width={edgeTextBbox.width + 2 * labelBgPadding[0]}
+          x={-labelBgPadding[0]}
+          y={-labelBgPadding[1]}
+          height={edgeTextBbox.height + 2 * labelBgPadding[1]}
           rx={labelBgBorderRadius}
           ry={labelBgBorderRadius}
           className="wasm-flow__edge-textbg"
-          style={{
-            fill: 'var(--xy-edge-label-background-color, var(--xy-edge-label-background-color-default, #fff))',
-            ...labelBgStyle,
-          }}
+          style={labelBgStyle}
         />
       )}
       <text
+        ref={edgeTextRef}
         className="wasm-flow__edge-text"
-        textAnchor="middle"
-        dominantBaseline="central"
+        y={edgeTextBbox.height / 2}
+        dy="0.3em"
         style={labelStyle}
       >
         {label}
       </text>
+      {children}
     </g>
   );
 }
+
+EdgeTextComponent.displayName = 'EdgeText';
+export const EdgeText = memo(EdgeTextComponent);
 
 export function BaseEdge({
   id,
@@ -82,22 +111,7 @@ export function BaseEdge({
   markerEnd,
   markerStart,
   interactionWidth = 20,
-}: {
-  id?: string;
-  path: string;
-  labelX?: number;
-  labelY?: number;
-  label?: ReactNode;
-  labelStyle?: CSSProperties;
-  labelShowBg?: boolean;
-  labelBgStyle?: CSSProperties;
-  labelBgPadding?: [number, number];
-  labelBgBorderRadius?: number;
-  style?: CSSProperties;
-  markerEnd?: string;
-  markerStart?: string;
-  interactionWidth?: number;
-}) {
+}: BaseEdgeProps) {
   return (
     <>
       <path
@@ -171,7 +185,8 @@ export function EdgeAnchor({
 }
 
 export const BezierEdge = memo(function BezierEdge(props: EdgeProps) {
-  const curvature = typeof props.pathOptions?.curvature === 'number' ? props.pathOptions.curvature : undefined;
+  const curvature =
+    typeof props.pathOptions?.curvature === 'number' ? props.pathOptions.curvature : undefined;
   const [path, labelX, labelY] = getBezierPath({
     sourceX: props.sourceX,
     sourceY: props.sourceY,
@@ -235,6 +250,8 @@ export const StepEdge = memo(function StepEdge(props: EdgeProps) {
   });
   return <BaseEdge {...props} path={path} labelX={labelX} labelY={labelY} />;
 });
+
+export { getSimpleBezierPath };
 
 export const builtinEdgeTypes = {
   default: BezierEdge,

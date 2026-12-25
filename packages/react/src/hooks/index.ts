@@ -2,13 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import {
   applyEdgeChanges,
   applyNodeChanges,
+  areSetsEqual,
+  errorMessages,
+  getConnectionLookupKey,
+  getElementsData,
   getNodesBounds as systemGetNodesBounds,
-  isInputDOMNode,
+  shallowElementData,
   type ConnectionState,
   type EdgeChange,
   type FitBoundsOptions,
   type HandleType,
-  type KeyCode,
   type NodeChange,
   type NodeConnection,
   type OnViewportChange,
@@ -19,66 +22,137 @@ import {
   type XYPosition,
 } from '@wasmflow/system';
 import { useNodeId, useStoreApi } from '../contexts';
+import { useBatchContext } from '../components/BatchProvider';
+import { isEdge, isNode, type ElementDataSnapshot } from '../utils/general';
 import type {
   Edge,
   FitViewOptions,
   InternalNode,
+  InternalNodeUpdate,
   Node,
   OnEdgesChange,
   OnNodesChange,
   OnSelectionChangeFunc,
+  UpdateNodeInternals,
+  UseHandleConnectionsParams,
+  UseNodeConnectionsParams,
   WasmFlowInstance,
 } from '../types';
-import type {
-  ConnectionSlice,
-  EdgesSlice,
-  NodesSlice,
-  OptionsSlice,
-  SelectionSlice,
-  SignalStore,
-  ViewportSlice,
-} from '../store';
+import {
+  useConnectionStore,
+  useEdgesStore,
+  useEqualSelector,
+  useNodesStore,
+  useOptionsStore,
+  useReactFlowStoreApi,
+  useSelectionStore,
+  useShallow,
+  useViewportStore,
+  useWasmFlowStore,
+} from './storeHooks';
 
-function useSlice<T, R>(store: SignalStore<T>, selector: (state: T) => R): R {
-  const getSnapshot = () => selector(store.getState());
-  return useSyncExternalStore(store.subscribe, getSnapshot, getSnapshot);
-}
+export {
+  useWasmFlowStore,
+  useReactFlowStoreApi,
+  useOptionsStore,
+  useNodesStore,
+  useEdgesStore,
+  useViewportStore,
+  useConnectionStore,
+  useSelectionStore,
+  useShallow,
+  useEqualSelector,
+};
+export { useKeyPress, type UseKeyPressOptions } from './useKeyPress';
+export { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
+export { useVisibleNodeIds } from './useVisibleNodeIds';
+export { useVisibleEdgeIds } from './useVisibleEdgeIds';
+export { useResizeObserver } from './useResizeObserver';
+export { useNodeObserver } from './useNodeObserver';
+export { useViewportSync } from './useViewportSync';
+export { useResizeHandler } from './useResizeHandler';
+export { useOnInitHandler } from './useOnInitHandler';
+export { useGlobalKeyHandler } from './useGlobalKeyHandler';
+export { useNodeOrEdgeTypesWarning } from './useNodeOrEdgeTypesWarning';
+export { useStylesLoadedWarning } from './useStylesLoadedWarning';
 
-export function useOptionsStore<R>(selector: (s: OptionsSlice<any, any>) => R): R {
-  return useSlice(useStoreApi().optionsStore, selector);
-}
-export function useNodesStore<R>(selector: (s: NodesSlice<any>) => R): R {
-  return useSlice(useStoreApi().nodesStore, selector);
-}
-export function useEdgesStore<R>(selector: (s: EdgesSlice<any>) => R): R {
-  return useSlice(useStoreApi().edgesStore, selector);
-}
-export function useViewportStore<R>(selector: (s: ViewportSlice) => R): R {
-  return useSlice(useStoreApi().viewportStore, selector);
-}
-export function useConnectionStore<R>(selector: (s: ConnectionSlice<any>) => R): R {
-  return useSlice(useStoreApi().connectionStore, selector);
-}
-export function useSelectionStore<R>(selector: (s: SelectionSlice) => R): R {
-  return useSlice(useStoreApi().selectionStore, selector);
-}
+export type UseNodesInitializedOptions = {
+  includeHiddenNodes?: boolean;
+};
+
+export type UseOnViewportChangeOptions = {
+  onStart?: OnViewportChange;
+  onChange?: OnViewportChange;
+  onEnd?: OnViewportChange;
+};
+
+export type UseOnSelectionChangeOptions<NodeType extends Node = Node, EdgeType extends Edge = Edge> = {
+  onChange: OnSelectionChangeFunc<NodeType, EdgeType>;
+};
 
 export function useNodes<NodeType extends Node = Node>(): NodeType[] {
   return useNodesStore((s) => s.nodes) as NodeType[];
 }
 
 export function useNode<NodeType extends Node = Node>(id: string): NodeType | undefined {
-  return useNodesStore((s) => s.nodeLookup.get(id)?.internals ? s.nodes.find((n) => n.id === id) : undefined) as
-    | NodeType
-    | undefined;
+  const { pubSub, nodesStore } = useStoreApi<NodeType>();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => pubSub.subscribeToNode(id, onStoreChange),
+    [pubSub, id],
+  );
+  const getSnapshot = () => {
+    const internal = nodesStore.getState().nodeLookup.get(id);
+    if (!internal) {
+      return undefined;
+    }
+    return (internal.internals.userNode ??
+      nodesStore.getState().nodes.find((n) => n.id === id)) as NodeType | undefined;
+  };
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
 export function useInternalNode<NodeType extends Node = Node>(id: string): InternalNode<NodeType> | undefined {
-  return useNodesStore((s) => s.nodeLookup.get(id)) as InternalNode<NodeType> | undefined;
+  const { pubSub, nodesStore } = useStoreApi<NodeType>();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => pubSub.subscribeToNode(id, onStoreChange),
+    [pubSub, id],
+  );
+  const getSnapshot = () => nodesStore.getState().nodeLookup.get(id) as InternalNode<NodeType> | undefined;
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
-export function useInternalNodes<NodeType extends Node = Node>(): InternalNode<NodeType>[] {
-  return useNodesStore((s) => s.internalNodes) as InternalNode<NodeType>[];
+export function useInternalNodes<NodeType extends Node = Node>(): InternalNode<NodeType>[];
+export function useInternalNodes<NodeType extends Node = Node>(ids: readonly string[]): InternalNode<NodeType>[];
+export function useInternalNodes<NodeType extends Node = Node>(
+  ids?: readonly string[],
+): InternalNode<NodeType>[] {
+  const { pubSub, nodesStore } = useStoreApi<NodeType>();
+  const hasIds = ids !== undefined;
+  const nodeIds = useShallow((value: readonly string[]) => new Set(value))(ids ?? []);
+
+  const subscribe = useCallback(
+    (onStoreChange: () => void) =>
+      hasIds ? pubSub.subscribeToNodes(nodeIds, onStoreChange) : nodesStore.subscribe(onStoreChange),
+    [hasIds, pubSub, nodeIds, nodesStore],
+  );
+
+  const selectSnapshot = useShallow(() => {
+    const state = nodesStore.getState();
+    if (!hasIds) {
+      return state.internalNodes;
+    }
+    const result: InternalNode<NodeType>[] = [];
+    for (const id of nodeIds) {
+      const node = state.nodeLookup.get(id);
+      if (node) {
+        result.push(node);
+      }
+    }
+    return result;
+  });
+
+  const getSnapshot = () => selectSnapshot(undefined);
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
 export function useEdges<EdgeType extends Edge = Edge>(): EdgeType[] {
@@ -86,24 +160,57 @@ export function useEdges<EdgeType extends Edge = Edge>(): EdgeType[] {
 }
 
 export function useEdge<EdgeType extends Edge = Edge>(id: string): EdgeType | undefined {
-  return useEdgesStore((s) => s.edgeLookup.get(id)) as EdgeType | undefined;
+  const { pubSub, edgesStore } = useStoreApi<Node, EdgeType>();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => pubSub.subscribeToEdge(id, onStoreChange),
+    [pubSub, id],
+  );
+  const getSnapshot = () => edgesStore.getState().edgeLookup.get(id) as EdgeType | undefined;
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
 export function useViewport(): Viewport {
   return useViewportStore((s) => s.viewport);
 }
 
-export function useConnection<NodeType extends Node = Node>(): ConnectionState<InternalNode<NodeType>> {
-  return useConnectionStore((s) => s.connection) as ConnectionState<InternalNode<NodeType>>;
+export function useConnection<
+  NodeType extends Node = Node,
+  SelectorReturn = ConnectionState<InternalNode<NodeType>>,
+>(
+  connectionSelector?: (connection: ConnectionState<InternalNode<NodeType>>) => SelectorReturn,
+): SelectorReturn {
+  return useConnectionStore(
+    useShallow(({ connection }) =>
+      connectionSelector
+        ? connectionSelector(connection as ConnectionState<InternalNode<NodeType>>)
+        : (connection as SelectorReturn),
+    ),
+  );
 }
 
-export function useNodesInitialized(options?: { includeHiddenNodes?: boolean }): boolean {
+export function useConnectionStateForHandle(handle: {
+  nodeId: string;
+  type: HandleType;
+  id: string | null;
+}) {
+  const { pubSub, connectionStore } = useStoreApi();
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => pubSub.subscribeToConnectionForHandle(handle, onStoreChange),
+    [pubSub, handle.nodeId, handle.type, handle.id],
+  );
+  const getSnapshot = () => connectionStore.getState();
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+export function useNodesInitialized(options?: UseNodesInitializedOptions): boolean {
   return useNodesStore((s) => {
     if (!s.internalNodes.length) {
       return false;
     }
     if (options?.includeHiddenNodes) {
-      return s.internalNodes.every((n) => n.measured.width !== undefined && n.measured.height !== undefined);
+      return s.internalNodes.every(
+        (n) => n.measured.width !== undefined && n.measured.height !== undefined,
+      );
     }
     return s.nodesInitialized;
   });
@@ -131,57 +238,38 @@ export function useEdgesState<EdgeType extends Edge = Edge>(
   return [edges, setEdges, onEdgesChange];
 }
 
-export function useUpdateNodeInternals(): (nodeId: string | string[]) => void {
+export function useUpdateNodeInternals(): UpdateNodeInternals {
   const store = useStoreApi();
   return useCallback(
-    (nodeId: string | string[]) => {
-      const ids = Array.isArray(nodeId) ? nodeId : [nodeId];
-      const pane = store.optionsStore.getState().paneNode;
-      if (!pane) {
-        return;
-      }
-      const zoom = store.viewportStore.getState().transform[2] || 1;
-      const items = ids
-        .map((id) => {
-          const el = pane.querySelector(`[data-id="${CSS.escape(id)}"]`) as HTMLElement | null;
-          if (!el) {
-            return null;
+    (id: string | string[]) => {
+      const updateIds = Array.isArray(id) ? id : [id];
+      const run = () => {
+        if (store.isDestroyed()) {
+          return;
+        }
+        const root = store.optionsStore.getState().paneNode ?? store.optionsStore.getState().domNode;
+        if (!root) {
+          return;
+        }
+        const updates = new Map<string, InternalNodeUpdate>();
+        for (const updateId of updateIds) {
+          const escaped =
+            typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+              ? CSS.escape(updateId)
+              : updateId.replace(/"/g, '\\"');
+          const el = root.querySelector(`.wasm-flow__node[data-id="${escaped}"]`) as HTMLElement | null;
+          if (el) {
+            updates.set(updateId, { id: updateId, nodeElement: el, force: true });
           }
-          const nodeRect = el.getBoundingClientRect();
-          const invZoom = zoom === 0 ? 1 : 1 / zoom;
-          const measureHandles = (type: HandleType) => {
-            const hs = el.querySelectorAll(`.wasm-flow__handle.${type}`);
-            if (!hs.length) {
-              return null;
-            }
-            return Array.from(hs).map((h) => {
-              const hr = h.getBoundingClientRect();
-              return {
-                id: h.getAttribute('data-handleid') || null,
-                nodeId: id,
-                type,
-                position: (h.getAttribute('data-handlepos') ?? 'bottom') as any,
-                x: (hr.left - nodeRect.left) * invZoom,
-                y: (hr.top - nodeRect.top) * invZoom,
-                width: hr.width * invZoom,
-                height: hr.height * invZoom,
-              };
-            });
-          };
-          return {
-            id,
-            width: el.offsetWidth,
-            height: el.offsetHeight,
-            handleBounds: {
-              source: measureHandles('source'),
-              target: measureHandles('target'),
-            },
-            force: true,
-          };
-        })
-        .filter((x): x is NonNullable<typeof x> => x !== null);
-      if (items.length) {
-        store.updateNodeMeasurements(items);
+        }
+        if (updates.size > 0) {
+          store.updateNodeInternals(updates, { triggerFitView: false });
+        }
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(run);
+      } else {
+        setTimeout(run, 0);
       }
     },
     [store],
@@ -189,190 +277,225 @@ export function useUpdateNodeInternals(): (nodeId: string | string[]) => void {
 }
 
 export function useNodesData<NodeType extends Node = Node>(
+  nodeId: string,
+): ElementDataSnapshot<NodeType> | null;
+export function useNodesData<NodeType extends Node = Node>(
+  nodeIds: string[],
+): ElementDataSnapshot<NodeType>[];
+export function useNodesData<NodeType extends Node = Node>(
   nodeIds: string | string[],
-): (Pick<NodeType, 'id' | 'type' | 'data'> | null) | Pick<NodeType, 'id' | 'type' | 'data'>[] {
-  const version = useNodesStore((s) => s.version);
-  const store = useStoreApi<NodeType>();
-  return useMemo(() => {
-    const lookup = store.nodesStore.getState().nodeLookup;
-    if (Array.isArray(nodeIds)) {
-      return nodeIds
-        .map((id) => lookup.get(id))
-        .filter((n): n is InternalNode<NodeType> => Boolean(n))
-        .map((n) => ({ id: n.id, type: n.type, data: n.data }));
-    }
-    const found = lookup.get(nodeIds);
-    return found ? { id: found.id, type: found.type, data: found.data } : null;
-  }, [Array.isArray(nodeIds) ? nodeIds.join(',') : nodeIds, version, store]);
+): ElementDataSnapshot<NodeType> | null | ElementDataSnapshot<NodeType>[] {
+  const isSingleId = !Array.isArray(nodeIds);
+  const { pubSub, nodesStore } = useStoreApi<NodeType>();
+  const ids = useShallow((value: string | string[]) => new Set(typeof value === 'string' ? [value] : value))(
+    nodeIds,
+  );
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => pubSub.subscribeToNodes(ids, onStoreChange),
+    [pubSub, ids],
+  );
+  const selectSnapshot = useEqualSelector(() => {
+    const { nodeLookup } = nodesStore.getState();
+    return getElementsData<NodeType>(isSingleId ? (nodeIds as string) : Array.from(ids), (id) => {
+      const internal = nodeLookup.get(id);
+      return internal ? ((internal.internals.userNode ?? internal) as NodeType) : undefined;
+    }) as ElementDataSnapshot<NodeType> | null | ElementDataSnapshot<NodeType>[];
+  }, (a, b) => Object.is(a, b) || shallowElementData(a, b));
+  const getSnapshot = () => selectSnapshot(undefined);
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
 export function useEdgesData<EdgeType extends Edge = Edge>(
+  edgeId: string,
+): ElementDataSnapshot<EdgeType> | null;
+export function useEdgesData<EdgeType extends Edge = Edge>(
+  edgeIds: string[],
+): ElementDataSnapshot<EdgeType>[];
+export function useEdgesData<EdgeType extends Edge = Edge>(
   edgeIds: string | string[],
-): (Pick<EdgeType, 'id' | 'type' | 'data'> | null) | Pick<EdgeType, 'id' | 'type' | 'data'>[] {
-  const version = useEdgesStore((s) => s.version);
-  const store = useStoreApi<Node, EdgeType>();
-  return useMemo(() => {
-    const lookup = store.edgesStore.getState().edgeLookup;
-    if (Array.isArray(edgeIds)) {
-      return edgeIds
-        .map((id) => lookup.get(id))
-        .filter((e): e is EdgeType => Boolean(e))
-        .map((e) => ({ id: e.id, type: e.type, data: e.data }));
-    }
-    const found = lookup.get(edgeIds);
-    return found ? { id: found.id, type: found.type, data: found.data } : null;
-  }, [Array.isArray(edgeIds) ? edgeIds.join(',') : edgeIds, version, store]);
+): ElementDataSnapshot<EdgeType> | null | ElementDataSnapshot<EdgeType>[] {
+  const isSingleId = !Array.isArray(edgeIds);
+  const { pubSub, edgesStore } = useStoreApi<Node, EdgeType>();
+  const ids = useShallow((value: string | string[]) => new Set(typeof value === 'string' ? [value] : value))(
+    edgeIds,
+  );
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => pubSub.subscribeToEdges(ids, onStoreChange),
+    [pubSub, ids],
+  );
+  const selectSnapshot = useEqualSelector(() => {
+    const { edgeLookup } = edgesStore.getState();
+    return getElementsData<EdgeType>(isSingleId ? (edgeIds as string) : Array.from(ids), (id) =>
+      edgeLookup.get(id),
+    ) as ElementDataSnapshot<EdgeType> | null | ElementDataSnapshot<EdgeType>[];
+  }, (a, b) => Object.is(a, b) || shallowElementData(a, b));
+  const getSnapshot = () => selectSnapshot(undefined);
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
-export function useNodeConnections(params?: {
-  id?: string;
-  handleType?: HandleType;
-  handleId?: string;
-  onConnect?: (connections: NodeConnection[]) => void;
-  onDisconnect?: (connections: NodeConnection[]) => void;
-}): NodeConnection[] {
-  const ctxId = useNodeId();
-  const nodeId = params?.id ?? ctxId;
-  const edgeVersion = useEdgesStore((s) => s.version);
-  const store = useStoreApi();
-  const prevRef = useRef<NodeConnection[]>([]);
-
-  const connections = useMemo(() => {
-    if (!nodeId) {
-      return [];
-    }
-    return store.getNodeConnections({
-      nodeId,
-      type: params?.handleType,
-      handleId: params?.handleId ?? null,
-    });
-  }, [nodeId, params?.handleType, params?.handleId, edgeVersion, store]);
-
-  useEffect(() => {
-    const prev = prevRef.current;
-    const prevKeys = new Set(prev.map((c) => c.edgeId));
-    const currKeys = new Set(connections.map((c) => c.edgeId));
-    const added = connections.filter((c) => !prevKeys.has(c.edgeId));
-    const removed = prev.filter((c) => !currKeys.has(c.edgeId));
-    if (added.length) {
-      params?.onConnect?.(added);
-    }
-    if (removed.length) {
-      params?.onDisconnect?.(removed);
-    }
-    prevRef.current = connections;
-  }, [connections, params?.onConnect, params?.onDisconnect]);
-
-  return connections;
-}
-
-export function useKeyPress(
-  keyCode?: KeyCode | null,
-  options?: { target?: EventTarget | null; actInsideInputWithModifier?: boolean },
+function areConnectionMapsEqual(
+  a: Map<string, NodeConnection> | undefined,
+  b: Map<string, NodeConnection> | undefined,
 ): boolean {
-  const [pressed, setPressed] = useState(false);
+  if (a === b) {
+    return true;
+  }
+  if (!a || !b || a.size !== b.size) {
+    return false;
+  }
+  for (const [key, valA] of a) {
+    const valB = b.get(key);
+    if (
+      !valB ||
+      valA.source !== valB.source ||
+      valA.target !== valB.target ||
+      valA.sourceHandle !== valB.sourceHandle ||
+      valA.targetHandle !== valB.targetHandle
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function useNodeConnections({
+  id,
+  handleType,
+  handleId,
+  onConnect,
+  onDisconnect,
+}: UseNodeConnectionsParams = {}): NodeConnection[] {
+  const ctxNodeId = useNodeId();
+  const currentNodeId = id ?? ctxNodeId;
+
+  if (!currentNodeId) {
+    throw new Error(errorMessages.error014());
+  }
+
+  const prevConnections = useRef<Map<string, NodeConnection> | null>(null);
+  const key = getConnectionLookupKey(currentNodeId, handleType, handleId);
+  const connections = useEdgesStore(
+    useEqualSelector((s) => s.connectionLookup.get(key), areConnectionMapsEqual),
+  );
 
   useEffect(() => {
-    if (!keyCode) {
-      setPressed(false);
-      return;
-    }
-    const keys = (Array.isArray(keyCode) ? keyCode : [keyCode]).map((k) => k.toLowerCase());
-    const target = options?.target ?? (typeof window !== 'undefined' ? window : null);
-    if (!target) {
-      return;
-    }
-
-    const match = (e: KeyboardEvent) => {
-      const k = e.key.toLowerCase();
-      const c = e.code.toLowerCase();
-      return keys.some((pattern) => {
-        if (pattern.includes('+')) {
-          const parts = pattern.split('+');
-          const main = parts[parts.length - 1];
-          const needMod = parts.includes('meta') || parts.includes('ctrl');
-          const needShift = parts.includes('shift');
-          const needAlt = parts.includes('alt');
-          const hasMod = e.metaKey || e.ctrlKey;
-          return (k === main || c === main) && (!needMod || hasMod) && (!needShift || e.shiftKey) && (!needAlt || e.altKey);
+    if (prevConnections.current && prevConnections.current !== connections) {
+      const next = connections ?? new Map<string, NodeConnection>();
+      const prevKeys = new Set(prevConnections.current.keys());
+      const nextKeys = new Set(next.keys());
+      if (!areSetsEqual(prevKeys, nextKeys)) {
+        const removed: NodeConnection[] = [];
+        const added: NodeConnection[] = [];
+        for (const [k, conn] of prevConnections.current) {
+          if (!next.has(k)) {
+            removed.push(conn);
+          }
         }
-        return k === pattern || c === pattern;
-      });
-    };
-
-    const down = (ev: Event) => {
-      const e = ev as KeyboardEvent;
-      if (isInputDOMNode(e) && !(options?.actInsideInputWithModifier && (e.metaKey || e.ctrlKey))) {
-        return;
+        for (const [k, conn] of next) {
+          if (!prevConnections.current.has(k)) {
+            added.push(conn);
+          }
+        }
+        if (removed.length) {
+          onDisconnect?.(removed);
+        }
+        if (added.length) {
+          onConnect?.(added);
+        }
       }
-      if (match(e)) {
-        setPressed(true);
-      }
-    };
-    const up = (ev: Event) => {
-      const e = ev as KeyboardEvent;
-      if (match(e) || e.key === 'Meta' || e.key === 'Control') {
-        setPressed(false);
-      }
-    };
-    const blur = () => setPressed(false);
+    }
+    prevConnections.current = connections ?? new Map<string, NodeConnection>();
+  }, [connections, onConnect, onDisconnect]);
 
-    target.addEventListener('keydown', down);
-    target.addEventListener('keyup', up);
-    window.addEventListener('blur', blur);
-    return () => {
-      target.removeEventListener('keydown', down);
-      target.removeEventListener('keyup', up);
-      window.removeEventListener('blur', blur);
-    };
-  }, [Array.isArray(keyCode) ? keyCode.join(',') : keyCode, options?.target, options?.actInsideInputWithModifier]);
+  return useMemo(() => Array.from(connections?.values() ?? []), [connections]);
+}
 
-  return pressed;
+/**
+ * Compatibility wrapper matching `@xyflow/react`'s `useHandleConnections`.
+ */
+export function useHandleConnections({
+  type,
+  id,
+  nodeId,
+  onConnect,
+  onDisconnect,
+}: UseHandleConnectionsParams): NodeConnection[] {
+  return useNodeConnections({
+    id: nodeId,
+    handleType: type,
+    handleId: id ?? null,
+    onConnect,
+    onDisconnect,
+  });
 }
 
 export function useOnSelectionChange<NodeType extends Node = Node, EdgeType extends Edge = Edge>({
   onChange,
-}: {
-  onChange: OnSelectionChangeFunc<NodeType, EdgeType>;
-}): void {
-  const store = useStoreApi<NodeType, EdgeType>();
+}: UseOnSelectionChangeOptions<NodeType, EdgeType>): void {
+  const { optionsStore } = useStoreApi<NodeType, EdgeType>();
   useEffect(() => {
-    const handlers = [...store.optionsStore.getState().onSelectionChangeHandlers, onChange];
-    store.optionsStore.setState({ onSelectionChangeHandlers: handlers });
+    const handlers = [...optionsStore.getState().onSelectionChangeHandlers, onChange];
+    optionsStore.setState({ onSelectionChangeHandlers: handlers });
     return () => {
-      store.optionsStore.setState({
-        onSelectionChangeHandlers: store.optionsStore
+      optionsStore.setState({
+        onSelectionChangeHandlers: optionsStore
           .getState()
           .onSelectionChangeHandlers.filter((h) => h !== onChange),
       });
     };
-  }, [store, onChange]);
+  }, [optionsStore, onChange]);
 }
 
-export function useOnViewportChange({
-  onStart,
-  onChange,
-  onEnd,
-}: {
-  onStart?: OnViewportChange;
-  onChange?: OnViewportChange;
-  onEnd?: OnViewportChange;
-}): void {
-  const store = useStoreApi();
+export function useOnViewportChange({ onStart, onChange, onEnd }: UseOnViewportChangeOptions): void {
+  const { optionsStore } = useStoreApi();
+
   useEffect(() => {
-    const prev = store.optionsStore.getState();
-    store.optionsStore.setState({
-      onMoveStart: onStart ? (_e, vp) => onStart(vp) : prev.onMoveStart,
-      onViewportChange: onChange ?? prev.onViewportChange,
-      onMoveEnd: onEnd ? (_e, vp) => onEnd(vp) : prev.onMoveEnd,
-    });
-  }, [store, onStart, onChange, onEnd]);
+    if (!onStart) {
+      return;
+    }
+    optionsStore.setState({ onViewportChangeStart: onStart });
+    return () => {
+      if (optionsStore.getState().onViewportChangeStart === onStart) {
+        optionsStore.setState({ onViewportChangeStart: undefined });
+      }
+    };
+  }, [optionsStore, onStart]);
+
+  useEffect(() => {
+    if (!onChange) {
+      return;
+    }
+    optionsStore.setState({ onViewportChangeHook: onChange });
+    return () => {
+      if (optionsStore.getState().onViewportChangeHook === onChange) {
+        optionsStore.setState({ onViewportChangeHook: undefined });
+      }
+    };
+  }, [optionsStore, onChange]);
+
+  useEffect(() => {
+    if (!onEnd) {
+      return;
+    }
+    optionsStore.setState({ onViewportChangeEnd: onEnd });
+    return () => {
+      if (optionsStore.getState().onViewportChangeEnd === onEnd) {
+        optionsStore.setState({ onViewportChangeEnd: undefined });
+      }
+    };
+  }, [optionsStore, onEnd]);
 }
 
-export function useMoveSelectedNodes(): (params: { direction: { x: number; y: number }; factor?: number }) => void {
+export function useMoveSelectedNodes(): (params: {
+  direction: { x: number; y: number };
+  factor?: number;
+}) => void {
   const store = useStoreApi();
   return useCallback(
     ({ direction, factor = 1 }) => {
+      if (store.isDestroyed()) {
+        return;
+      }
       const snap = store.optionsStore.getState().snapToGrid;
       const grid = store.optionsStore.getState().snapGrid;
       const dx = direction.x * (snap ? grid[0] : 5) * factor;
@@ -385,11 +508,13 @@ export function useMoveSelectedNodes(): (params: { direction: { x: number; y: nu
           const dirLabel =
             direction.x < 0 ? 'left' : direction.x > 0 ? 'right' : direction.y < 0 ? 'up' : 'down';
           store.optionsStore.setState({
-            ariaLiveMessage: store.optionsStore.getState().ariaLabelConfig['node.a11yDescription.ariaLiveMessage']({
-              direction: dirLabel,
-              x: Math.round(first.position.x),
-              y: Math.round(first.position.y),
-            }),
+            ariaLiveMessage: store.optionsStore
+              .getState()
+              .ariaLabelConfig['node.a11yDescription.ariaLiveMessage']({
+                direction: dirLabel,
+                x: Math.round(first.position.x),
+                y: Math.round(first.position.y),
+              }),
           });
         }
       }
@@ -398,87 +523,127 @@ export function useMoveSelectedNodes(): (params: { direction: { x: number; y: nu
   );
 }
 
-export function useOnNodesChangeMiddleware<NodeType extends Node = Node>(
-  mw: (changes: NodeChange<NodeType>[]) => NodeChange<NodeType>[],
+/**
+ * Registers a middleware function to transform node changes.
+ */
+export function experimental_useOnNodesChangeMiddleware<NodeType extends Node = Node>(
+  fn: (changes: NodeChange<NodeType>[]) => NodeChange<NodeType>[],
 ): void {
-  const store = useStoreApi<NodeType>();
+  const { optionsStore } = useStoreApi<NodeType>();
+  const [symbol] = useState(() => Symbol('nodes-mw'));
+
   useEffect(() => {
-    const key = Symbol('nodes-mw');
-    store.optionsStore.getState().nodesChangeMiddlewares.set(key, mw);
+    optionsStore.getState().onNodesChangeMiddlewareMap.set(symbol, fn);
+  }, [optionsStore, symbol, fn]);
+
+  useEffect(() => {
     return () => {
-      store.optionsStore.getState().nodesChangeMiddlewares.delete(key);
+      optionsStore.getState().onNodesChangeMiddlewareMap.delete(symbol);
     };
-  }, [store, mw]);
+  }, [optionsStore, symbol]);
 }
 
-export function useOnEdgesChangeMiddleware<EdgeType extends Edge = Edge>(
-  mw: (changes: EdgeChange<EdgeType>[]) => EdgeChange<EdgeType>[],
+export const useOnNodesChangeMiddleware = experimental_useOnNodesChangeMiddleware;
+
+/**
+ * Registers a middleware function to transform edge changes.
+ */
+export function experimental_useOnEdgesChangeMiddleware<EdgeType extends Edge = Edge>(
+  fn: (changes: EdgeChange<EdgeType>[]) => EdgeChange<EdgeType>[],
 ): void {
-  const store = useStoreApi<Node, EdgeType>();
+  const { optionsStore } = useStoreApi<Node, EdgeType>();
+  const [symbol] = useState(() => Symbol('edges-mw'));
+
   useEffect(() => {
-    const key = Symbol('edges-mw');
-    store.optionsStore.getState().edgesChangeMiddlewares.set(key, mw);
+    optionsStore.getState().onEdgesChangeMiddlewareMap.set(symbol, fn);
+  }, [optionsStore, symbol, fn]);
+
+  useEffect(() => {
     return () => {
-      store.optionsStore.getState().edgesChangeMiddlewares.delete(key);
+      optionsStore.getState().onEdgesChangeMiddlewareMap.delete(symbol);
     };
-  }, [store, mw]);
+  }, [optionsStore, symbol]);
 }
+
+export const useOnEdgesChangeMiddleware = experimental_useOnEdgesChangeMiddleware;
 
 export function useWasmFlow<NodeType extends Node = Node, EdgeType extends Edge = Edge>(): WasmFlowInstance<
   NodeType,
   EdgeType
 > {
   const store = useStoreApi<NodeType, EdgeType>();
+  const batchContext = useBatchContext();
   const panZoom = useOptionsStore((s) => s.panZoom);
 
-  return useMemo<WasmFlowInstance<NodeType, EdgeType>>(
-    () => ({
-      getNodes: () => store.nodesStore.getState().nodes,
-      setNodes: (payload) => {
-        const current = store.nodesStore.getState().nodes;
-        const next = typeof payload === 'function' ? payload(current) : payload;
-        if (store.optionsStore.getState().hasDefaultNodes) {
-          store.setNodes(next);
-        } else {
-          const changes: NodeChange<NodeType>[] = [
-            ...current.map((n) => ({ id: n.id, type: 'remove' as const })),
-            ...next.map((n) => ({ id: n.id, type: 'add' as const, item: n })),
-          ];
-          store.emitNodeChanges(changes);
-        }
-      },
+  return useMemo<WasmFlowInstance<NodeType, EdgeType>>(() => {
+    const setNodes = (payload: NodeType[] | ((nodes: NodeType[]) => NodeType[])) => {
+      batchContext.nodeQueue.push(payload as Node[] | ((nodes: Node[]) => Node[]));
+    };
+    const setEdges = (payload: EdgeType[] | ((edges: EdgeType[]) => EdgeType[])) => {
+      batchContext.edgeQueue.push(payload as Edge[] | ((edges: Edge[]) => Edge[]));
+    };
+    const updateNode = (
+      id: string,
+      nodeUpdate: Partial<NodeType> | ((node: NodeType) => Partial<NodeType>),
+      options: { replace?: boolean } = { replace: false },
+    ) => {
+      setNodes((prevNodes) =>
+        prevNodes.map((node) => {
+          if (node.id === id) {
+            const nextNode = typeof nodeUpdate === 'function' ? nodeUpdate(node) : nodeUpdate;
+            return options.replace && isNode<NodeType>(nextNode)
+              ? nextNode
+              : { ...node, ...nextNode };
+          }
+          return node;
+        }),
+      );
+    };
+    const updateEdge = (
+      id: string,
+      edgeUpdate: Partial<EdgeType> | ((edge: EdgeType) => Partial<EdgeType>),
+      options: { replace?: boolean } = { replace: false },
+    ) => {
+      setEdges((prevEdges) =>
+        prevEdges.map((edge) => {
+          if (edge.id === id) {
+            const nextEdge = typeof edgeUpdate === 'function' ? edgeUpdate(edge) : edgeUpdate;
+            return options.replace && isEdge<EdgeType>(nextEdge)
+              ? nextEdge
+              : { ...edge, ...nextEdge };
+          }
+          return edge;
+        }),
+      );
+    };
+
+    return {
+      getNodes: () => store.nodesStore.getState().nodes.map((n) => ({ ...n })),
+      setNodes,
       addNodes: (payload) => {
         const arr = Array.isArray(payload) ? payload : [payload];
-        store.emitNodeChanges(arr.map((item) => ({ id: item.id, type: 'add', item })));
+        batchContext.nodeQueue.push((nodes) => [...nodes, ...arr]);
       },
-      getNode: (id) => store.nodesStore.getState().nodes.find((n) => n.id === id),
+      getNode: (id) => {
+        const internal = store.nodesStore.getState().nodeLookup.get(id);
+        return (internal?.internals.userNode ??
+          store.nodesStore.getState().nodes.find((n) => n.id === id)) as NodeType | undefined;
+      },
       getInternalNode: (id) => store.nodesStore.getState().nodeLookup.get(id),
-      getEdges: () => store.edgesStore.getState().edges,
-      setEdges: (payload) => {
-        const current = store.edgesStore.getState().edges;
-        const next = typeof payload === 'function' ? payload(current) : payload;
-        if (store.optionsStore.getState().hasDefaultEdges) {
-          store.setEdges(next);
-        } else {
-          const changes: EdgeChange<EdgeType>[] = [
-            ...current.map((e) => ({ id: e.id, type: 'remove' as const })),
-            ...next.map((e) => ({ id: e.id, type: 'add' as const, item: e })),
-          ];
-          store.emitEdgeChanges(changes);
-        }
-      },
+      getEdges: () => store.edgesStore.getState().edges.map((e) => ({ ...e })),
+      setEdges,
       addEdges: (payload) => {
         const arr = Array.isArray(payload) ? payload : [payload];
-        store.emitEdgeChanges(arr.map((item) => ({ id: item.id, type: 'add', item })));
+        batchContext.edgeQueue.push((edges) => [...edges, ...arr]);
       },
       getEdge: (id) => store.edgesStore.getState().edgeLookup.get(id),
       toObject: () => ({
-        nodes: store.nodesStore.getState().nodes,
-        edges: store.edgesStore.getState().edges,
+        nodes: store.nodesStore.getState().nodes.map((n) => ({ ...n })),
+        edges: store.edgesStore.getState().edges.map((e) => ({ ...e })),
         viewport: store.viewportStore.getState().viewport,
       }),
       deleteElements: (params) => store.deleteElements(params),
-      getIntersectingNodes: (node, partially = true) => {
+      getIntersectingNodes: (node, partially = true, nodes) => {
         const rect = resolveRect(node, store.nodesStore.getState().nodeLookup);
         if (!rect) {
           return [];
@@ -486,7 +651,8 @@ export function useWasmFlow<NodeType extends Node = Node, EdgeType extends Edge 
         const exclude = 'id' in node ? node.id : undefined;
         const ids = store.engine.getIntersectingNodeIds(rect, partially, exclude) as string[];
         const idSet = new Set(ids);
-        return store.nodesStore.getState().nodes.filter((n) => idSet.has(n.id));
+        const pool = nodes ?? store.nodesStore.getState().nodes;
+        return pool.filter((n) => idSet.has(n.id));
       },
       isNodeIntersecting: (node, area, partially = true) => {
         const rect = resolveRect(node, store.nodesStore.getState().nodeLookup);
@@ -495,67 +661,45 @@ export function useWasmFlow<NodeType extends Node = Node, EdgeType extends Edge 
         }
         return store.engine.isRectIntersecting(rect, area, partially);
       },
-      updateNode: (id, nodeUpdate, options) => {
-        const existing = store.nodesStore.getState().nodes.find((n) => n.id === id);
-        if (!existing) {
-          return;
-        }
-        const patch = typeof nodeUpdate === 'function' ? nodeUpdate(existing) : nodeUpdate;
-        if (options?.replace) {
-          store.emitNodeChanges([{ id, type: 'replace', item: patch as NodeType }]);
-        } else {
-          store.emitNodeChanges([{ id, type: 'update', item: patch }]);
-        }
-      },
-      updateNodeData: (id, dataUpdate, options) => {
-        const existing = store.nodesStore.getState().nodes.find((n) => n.id === id);
-        if (!existing) {
-          return;
-        }
-        const patch = typeof dataUpdate === 'function' ? dataUpdate(existing) : dataUpdate;
-        store.emitNodeChanges([
-          options?.replace
-            ? { id, type: 'data', data: patch as NodeType['data'], replace: true }
-            : { id, type: 'data', data: patch },
-        ]);
+      updateNode,
+      updateNodeData: (id, dataUpdate, options = { replace: false }) => {
+        updateNode(
+          id,
+          (node) => {
+            const nextData = typeof dataUpdate === 'function' ? dataUpdate(node) : dataUpdate;
+            return options.replace
+              ? { ...node, data: nextData as NodeType['data'] }
+              : { ...node, data: { ...node.data, ...nextData } };
+          },
+          options,
+        );
       },
       changeParent: (nodeId, parentId) => {
+        if (store.isDestroyed()) {
+          return;
+        }
         const res = store.engine.changeParent(nodeId, parentId ?? undefined) as
           | { nodeId: string; parentId?: string; x: number; y: number }
           | undefined;
         if (res) {
-          store.emitNodeChanges([
-            {
-              id: res.nodeId,
-              type: 'update',
-              item: { parentId: res.parentId, position: { x: res.x, y: res.y } } as unknown as Partial<NodeType>,
-            },
-          ]);
+          updateNode(res.nodeId, {
+            parentId: res.parentId,
+            position: { x: res.x, y: res.y },
+          } as unknown as Partial<NodeType>);
         }
       },
-      updateEdge: (id, edgeUpdate, options) => {
-        const existing = store.edgesStore.getState().edgeLookup.get(id);
-        if (!existing) {
-          return;
-        }
-        const patch = typeof edgeUpdate === 'function' ? edgeUpdate(existing) : edgeUpdate;
-        if (options?.replace) {
-          store.emitEdgeChanges([{ id, type: 'replace', item: patch as EdgeType }]);
-        } else {
-          store.emitEdgeChanges([{ id, type: 'update', item: patch }]);
-        }
-      },
-      updateEdgeData: (id, dataUpdate, options) => {
-        const existing = store.edgesStore.getState().edgeLookup.get(id);
-        if (!existing) {
-          return;
-        }
-        const patch = typeof dataUpdate === 'function' ? dataUpdate(existing) : dataUpdate;
-        store.emitEdgeChanges([
-          options?.replace
-            ? { id, type: 'data', data: patch as NonNullable<EdgeType['data']>, replace: true }
-            : { id, type: 'data', data: patch as Partial<NonNullable<EdgeType['data']>> },
-        ]);
+      updateEdge,
+      updateEdgeData: (id, dataUpdate, options = { replace: false }) => {
+        updateEdge(
+          id,
+          (edge) => {
+            const nextData = typeof dataUpdate === 'function' ? dataUpdate(edge) : dataUpdate;
+            return options.replace
+              ? { ...edge, data: nextData as EdgeType['data'] }
+              : { ...edge, data: { ...edge.data, ...nextData } };
+          },
+          options,
+        );
       },
       getNodesBounds: (nodes) => {
         const lookup = store.nodesStore.getState().nodeLookup;
@@ -572,25 +716,15 @@ export function useWasmFlow<NodeType extends Node = Node, EdgeType extends Edge 
             };
           })
           .filter((n): n is NonNullable<typeof n> => Boolean(n));
-        return systemGetNodesBounds(resolved as Node[], { nodeOrigin: store.optionsStore.getState().nodeOrigin });
+        return systemGetNodesBounds(resolved as Node[], {
+          nodeOrigin: store.optionsStore.getState().nodeOrigin,
+        });
       },
       getNodeConnections: (params) => store.getNodeConnections(params),
       fitView: (options?: FitViewOptions<NodeType>) => {
-        const pz = store.optionsStore.getState().panZoom;
-        if (!pz) {
-          return Promise.resolve(false);
-        }
-        const target = store.engine.computeFitView({
-          padding: options?.padding,
-          includeHiddenNodes: options?.includeHiddenNodes,
-          minZoom: options?.minZoom,
-          maxZoom: options?.maxZoom,
-          nodeIds: options?.nodes?.map((n) => n.id),
-        }) as Viewport | undefined;
-        if (!target) {
-          return Promise.resolve(false);
-        }
-        return pz.setViewport(target, { duration: options?.duration, interpolate: options?.interpolate });
+        const promise = store.requestFitView(options);
+        batchContext.nodeQueue.push((nodes) => [...nodes]);
+        return promise;
       },
       fitBounds: (bounds: Rect, options?: FitBoundsOptions) => {
         const pz = store.optionsStore.getState().panZoom;
@@ -598,7 +732,11 @@ export function useWasmFlow<NodeType extends Node = Node, EdgeType extends Edge 
           return Promise.resolve(false);
         }
         const target = store.engine.computeFitBounds(bounds, options?.padding) as Viewport;
-        return pz.setViewport(target, { duration: options?.duration, interpolate: options?.interpolate });
+        return pz.setViewport(target, {
+          duration: options?.duration,
+          interpolate: options?.interpolate,
+          ease: options?.ease,
+        });
       },
       setCenter: (x: number, y: number, options?: SetCenterOptions) => {
         const pz = store.optionsStore.getState().panZoom;
@@ -606,7 +744,11 @@ export function useWasmFlow<NodeType extends Node = Node, EdgeType extends Edge 
           return Promise.resolve(false);
         }
         const target = store.engine.computeSetCenter(x, y, options?.zoom) as Viewport;
-        return pz.setViewport(target, { duration: options?.duration, interpolate: options?.interpolate });
+        return pz.setViewport(target, {
+          duration: options?.duration,
+          interpolate: options?.interpolate,
+          ease: options?.ease,
+        });
       },
       setViewport: (vp: Viewport, options?: ViewportHelperFunctionOptions) => {
         const pz = store.optionsStore.getState().panZoom;
@@ -641,9 +783,8 @@ export function useWasmFlow<NodeType extends Node = Node, EdgeType extends Edge 
       },
       getEngineMetrics: () => store.engine.getMetrics() as any,
       viewportInitialized: Boolean(panZoom),
-    }),
-    [store, panZoom],
-  );
+    };
+  }, [store, batchContext, panZoom]);
 }
 
 export const useReactFlow = useWasmFlow;

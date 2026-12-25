@@ -1,4 +1,4 @@
-import { type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import {
   ConnectionLineType,
   getBezierPath,
@@ -11,13 +11,20 @@ import {
 } from '@wasmflow/system';
 import { useConnection, useOptionsStore, useViewportStore } from '../hooks';
 
-export function ConnectionLine({ style }: { style?: CSSProperties }) {
+export function ConnectionLine({
+  style,
+  containerStyle,
+}: {
+  style?: CSSProperties;
+  containerStyle?: CSSProperties;
+}) {
   const connection = useConnection();
   const transform = useViewportStore((s) => s.transform);
   const lineType = useOptionsStore((s) => s.connectionLineType);
   const CustomLine = useOptionsStore((s) => s.connectionLineComponent);
+  const nodesConnectable = useOptionsStore((s) => s.nodesConnectable);
 
-  if (!connection.inProgress) {
+  if (!nodesConnectable || !connection.inProgress) {
     return null;
   }
 
@@ -28,7 +35,12 @@ export function ConnectionLine({ style }: { style?: CSSProperties }) {
 
   let path = '';
   if (lineType === ConnectionLineType.Straight) {
-    [path] = getStraightPath({ sourceX: fromX, sourceY: fromY, targetX: toFlow.x, targetY: toFlow.y });
+    [path] = getStraightPath({
+      sourceX: fromX,
+      sourceY: fromY,
+      targetX: toFlow.x,
+      targetY: toFlow.y,
+    });
   } else if (lineType === ConnectionLineType.Step) {
     [path] = getStepPath({
       sourceX: fromX,
@@ -68,7 +80,10 @@ export function ConnectionLine({ style }: { style?: CSSProperties }) {
   }
 
   return (
-    <svg className="wasm-flow__connectionline" style={{ overflow: 'visible', width: '100%', height: '100%' }}>
+    <svg
+      className="wasm-flow__connectionline"
+      style={{ overflow: 'visible', width: '100%', height: '100%', ...containerStyle }}
+    >
       <g className={`wasm-flow__connection ${status ?? ''}`}>
         {CustomLine ? (
           <CustomLine
@@ -85,6 +100,7 @@ export function ConnectionLine({ style }: { style?: CSSProperties }) {
             connectionStatus={status}
             toNode={connection.toNode}
             toHandle={connection.toHandle}
+            pointer={connection.pointer}
           />
         ) : (
           <path

@@ -1,0 +1,19 @@
+import type { PanelPosition } from '@wasmflow/system';
+import type { FitViewOptions } from '../../types';
+
+export interface ControlProps {
+  showZoom?: boolean;
+  showFitView?: boolean;
+  showInteractive?: boolean;
+  fitViewOptions?: FitViewOptions;
+  position?: PanelPosition;
+  orientation?: 'horizontal' | 'vertical';
+  ariaLabel?: string;
+}
+
+export interface ControlEmits {
+  zoomIn: [];
+  zoomOut: [];
+  fitView: [];
+  interactionChange: [active: boolean];
+}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { StoreContext } from '../contexts';
 import { WasmFlowStore } from '../store';
+import { BatchProvider } from './BatchProvider';
 
 export function WasmFlowProvider({ children }: { children: ReactNode }) {
   const storeRef = useRef<WasmFlowStore | null>(null);
@@ -25,7 +26,11 @@ export function WasmFlowProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  return <StoreContext.Provider value={storeRef.current}>{children}</StoreContext.Provider>;
+  return (
+    <StoreContext.Provider value={storeRef.current}>
+      <BatchProvider>{children}</BatchProvider>
+    </StoreContext.Provider>
+  );
 }
 
 export const ReactFlowProvider = WasmFlowProvider;

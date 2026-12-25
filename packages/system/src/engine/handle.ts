@@ -9,13 +9,14 @@ import type {
   OnConnectStart,
   XYPosition,
 } from '../types';
-import { calcAutoPan } from '../utils';
+import { calcAutoPan } from '../utils/general';
 import { getHostForElement } from '../utils/dom';
+import { getEventPosition, isTouchEvent } from '../utils/events';
 import type { WasmFlowEngine } from '../wasm';
 
 export type WasmHandlePointerDownParams = {
   engine: WasmFlowEngine;
-  event: PointerEvent | MouseEvent;
+  event: PointerEvent | MouseEvent | TouchEvent;
   nodeId: string;
   handleId: string | null;
   handleType: HandleType;
@@ -74,20 +75,24 @@ export function startHandleConnection(params: WasmHandlePointerDownParams): void
     handleDomNode,
   } = params;
 
-  const doc = getHostForElement(event.target);
+  const doc = getHostForElement(event.composedPath?.()?.[0] ?? event.target);
   const bounds = domNode?.getBoundingClientRect();
   if (!bounds) {
     return;
   }
 
   dragEndedOn.delete(handleDomNode);
-  const startClientX = event.clientX;
-  const startClientY = event.clientY;
+  const startPos = getEventPosition(event);
+  const startClientX = startPos.x;
+  const startClientY = startPos.y;
   let started = false;
   let autoPanRaf: number | null = null;
-  let lastPointer = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+  let lastPointer = { x: startClientX - bounds.left, y: startClientY - bounds.top };
   let lastConnection: Connection | null = null;
   let lastIsValid: boolean | null = null;
+
+  const isTouchStart = isTouchEvent(event);
+  const isPointerStart = !isTouchStart && typeof PointerEvent !== 'undefined' && event instanceof PointerEvent;
 
   const startGesture = () => {
     const state = engine.startConnection(
@@ -130,7 +135,7 @@ export function startHandleConnection(params: WasmHandlePointerDownParams): void
   };
 
   const resolveHoveredHandle = (clientX: number, clientY: number): { handle: HandleBounds | undefined; connectable: boolean } => {
-    const elUnder = doc.elementFromPoint(clientX, clientY);
+    const elUnder = typeof doc.elementFromPoint === 'function' ? doc.elementFromPoint(clientX, clientY) : null;
     const flow = engine.screenToFlowPosition(clientX - bounds.left, clientY - bounds.top, false) as XYPosition;
     const closest = engine.getClosestHandle(
       flow.x,
@@ -182,11 +187,15 @@ export function startHandleConnection(params: WasmHandlePointerDownParams): void
     return { handle: closest, connectable: Boolean(closest) };
   };
 
-  const onMove = (moveEvent: PointerEvent | MouseEvent) => {
-    lastPointer = { x: moveEvent.clientX - bounds.left, y: moveEvent.clientY - bounds.top };
+  const onMove = (moveEvent: PointerEvent | MouseEvent | TouchEvent) => {
+    if (isTouchEvent(moveEvent) && moveEvent.cancelable) {
+      moveEvent.preventDefault();
+    }
+    const clientPos = getEventPosition(moveEvent);
+    lastPointer = { x: clientPos.x - bounds.left, y: clientPos.y - bounds.top };
     if (!started) {
-      const dx = moveEvent.clientX - startClientX;
-      const dy = moveEvent.clientY - startClientY;
+      const dx = clientPos.x - startClientX;
+      const dy = clientPos.y - startClientY;
       if (dx * dx + dy * dy <= dragThreshold * dragThreshold) {
         return;
       }
@@ -199,7 +208,7 @@ export function startHandleConnection(params: WasmHandlePointerDownParams): void
       }
     }
 
-    const { handle, connectable } = resolveHoveredHandle(moveEvent.clientX, moveEvent.clientY);
+    const { handle, connectable } = resolveHoveredHandle(clientPos.x, clientPos.y);
     let customValid: boolean | undefined;
     if (handle && isValidConnection) {
       const isTargetOrigin = handleType === 'target';
@@ -225,7 +234,10 @@ export function startHandleConnection(params: WasmHandlePointerDownParams): void
     updateConnection(res.state);
   };
 
-  const onUp = (upEvent: PointerEvent | MouseEvent) => {
+  const onUp = (upEvent: PointerEvent | MouseEvent | TouchEvent) => {
+    if (isTouchEvent(upEvent) && upEvent.touches.length > 0) {
+      return;
+    }
     if (autoPanRaf !== null) {
       cancelAnimationFrame(autoPanRaf);
       autoPanRaf = null;
@@ -233,6 +245,11 @@ export function startHandleConnection(params: WasmHandlePointerDownParams): void
     doc.removeEventListener('pointermove', onMove as EventListener);
     doc.removeEventListener('pointerup', onUp as EventListener);
     doc.removeEventListener('pointercancel', onUp as EventListener);
+    doc.removeEventListener('mousemove', onMove as EventListener);
+    doc.removeEventListener('mouseup', onUp as EventListener);
+    doc.removeEventListener('touchmove', onMove as EventListener);
+    doc.removeEventListener('touchend', onUp as EventListener);
+    doc.removeEventListener('touchcancel', onUp as EventListener);
 
     if (started) {
       if (lastConnection && lastIsValid) {
@@ -246,7 +263,21 @@ export function startHandleConnection(params: WasmHandlePointerDownParams): void
     cancelConnection();
   };
 
-  doc.addEventListener('pointermove', onMove as EventListener);
-  doc.addEventListener('pointerup', onUp as EventListener);
-  doc.addEventListener('pointercancel', onUp as EventListener);
+  if (isTouchStart) {
+    doc.addEventListener('touchmove', onMove as EventListener, { passive: false });
+    doc.addEventListener('touchend', onUp as EventListener);
+    doc.addEventListener('touchcancel', onUp as EventListener);
+  } else if (isPointerStart) {
+    doc.addEventListener('pointermove', onMove as EventListener);
+    doc.addEventListener('pointerup', onUp as EventListener);
+    doc.addEventListener('pointercancel', onUp as EventListener);
+  } else {
+    doc.addEventListener('mousemove', onMove as EventListener);
+    doc.addEventListener('mouseup', onUp as EventListener);
+  }
 }
+
+export const WasmHandle = {
+  onPointerDown: startHandleConnection,
+  isClickAfterConnectionDrag,
+};

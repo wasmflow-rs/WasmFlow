@@ -1,30 +1,38 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { PanelPosition } from '@wasmflow/system';
-import { useOptionsStore } from '../hooks';
+import { useOptionsStore } from '../hooks/storeHooks';
+import type { ProOptions } from '../types';
 
-export type PanelProps = {
+export type PanelProps = HTMLAttributes<HTMLDivElement> & {
   position?: PanelPosition;
-  className?: string;
-  style?: CSSProperties;
   children?: ReactNode;
-  'data-testid'?: string;
 };
 
-export function Panel({ position = 'top-left', className, style, children, ...rest }: PanelProps) {
+export function Panel({
+  position = 'top-left',
+  className,
+  style,
+  children,
+  ...rest
+}: PanelProps) {
   const positionClasses = position.split('-').join(' ');
   return (
     <div
+      {...rest}
       className={['wasm-flow__panel', positionClasses, className].filter(Boolean).join(' ')}
       style={style}
-      {...rest}
     >
       {children}
     </div>
   );
 }
 
-export function EdgeLabelRenderer({ children }: { children: ReactNode }) {
+export type EdgeLabelRendererProps = {
+  children: ReactNode;
+};
+
+export function EdgeLabelRenderer({ children }: EdgeLabelRendererProps) {
   const domNode = useOptionsStore((s) => s.domNode);
   const el = domNode?.querySelector('.wasm-flow__edgelabel-renderer') ?? null;
   if (!el) {
@@ -50,18 +58,12 @@ export function A11yDescriptions() {
 
   return (
     <>
-      <div
-        id={`wasm-flow__node-desc-${rfId}`}
-        style={{ display: 'none' }}
-      >
+      <div id={`wasm-flow__node-desc-${rfId}`} style={{ display: 'none' }}>
         {disableKeyboardA11y
           ? config['node.a11yDescription.keyboardDisabled']
           : config['node.a11yDescription.default']}
       </div>
-      <div
-        id={`wasm-flow__edge-desc-${rfId}`}
-        style={{ display: 'none' }}
-      >
+      <div id={`wasm-flow__edge-desc-${rfId}`} style={{ display: 'none' }}>
         {config['edge.a11yDescription.default']}
       </div>
       <div
@@ -90,7 +92,7 @@ export function Attribution({
   proOptions,
   position = 'bottom-right',
 }: {
-  proOptions?: { hideAttribution?: boolean };
+  proOptions?: ProOptions;
   position?: PanelPosition;
 }) {
   if (proOptions?.hideAttribution) {

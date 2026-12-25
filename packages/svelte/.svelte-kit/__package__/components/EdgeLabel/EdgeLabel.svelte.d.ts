@@ -1,0 +1,5 @@
+import type { EdgeLabelProps } from './types.js';
+declare const EdgeLabel: import("svelte").Component<EdgeLabelProps, {}, "">;
+type EdgeLabel = ReturnType<typeof EdgeLabel>;
+export default EdgeLabel;
+//# sourceMappingURL=EdgeLabel.svelte.d.ts.map

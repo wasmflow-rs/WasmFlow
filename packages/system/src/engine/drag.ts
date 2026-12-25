@@ -1,7 +1,7 @@
 import type { NodeChange, NodeDragItem, Viewport, XYPosition } from '../types';
 import { getHostForElement } from '../utils/dom';
-import { calcAutoPan } from '../utils';
-import { hasSelector } from '../utils/events';
+import { eventHasSelector } from '../utils/events';
+import { calcAutoPan } from '../utils/general';
 import type { WasmFlowEngine } from '../wasm';
 
 export type WasmDragOptions = {
@@ -40,16 +40,51 @@ export class WasmDrag {
   private paneBounds: DOMRect | null = null;
   private started = false;
   private moved = false;
+  private aborted = false;
+  private activeTouchPointers = new Set<number>();
+  private boundDoc: Document | ShadowRoot | null = null;
 
   constructor(
     private domNode: HTMLElement,
     private engine: WasmFlowEngine,
   ) {
     domNode.addEventListener('pointerdown', this.onPointerDown);
+    domNode.addEventListener('touchstart', this.onTouchStart, { passive: true });
   }
 
   update(options: WasmDragOptions): void {
     this.opts = options;
+  }
+
+  private onTouchStart = (event: TouchEvent): void => {
+    if (event.touches.length > 1) {
+      this.abortActiveDrag();
+    }
+  };
+
+  private onTouchMove = (event: TouchEvent): void => {
+    if (event.touches.length > 1) {
+      this.abortActiveDrag();
+    }
+  };
+
+  private abortActiveDrag(): void {
+    if (this.activePointerId === null) {
+      return;
+    }
+    this.aborted = true;
+    this.stopAutoPan();
+  }
+
+  private detachDocListeners(): void {
+    if (!this.boundDoc) {
+      return;
+    }
+    this.boundDoc.removeEventListener('pointermove', this.onPointerMove as EventListener);
+    this.boundDoc.removeEventListener('pointerup', this.onPointerUp as EventListener);
+    this.boundDoc.removeEventListener('pointercancel', this.onPointerUp as EventListener);
+    this.boundDoc.removeEventListener('touchmove', this.onTouchMove as EventListener);
+    this.boundDoc = null;
   }
 
   private onPointerDown = (event: PointerEvent): void => {
@@ -57,10 +92,17 @@ export class WasmDrag {
     if (!opts || event.button !== 0) {
       return;
     }
-    if (opts.noDragClassName && hasSelector(event.target, `.${opts.noDragClassName}`, this.domNode)) {
+    if (event.pointerType === 'touch') {
+      this.activeTouchPointers.add(event.pointerId);
+      if (this.activeTouchPointers.size > 1) {
+        this.abortActiveDrag();
+        return;
+      }
+    }
+    if (opts.noDragClassName && eventHasSelector(event, `.${opts.noDragClassName}`, this.domNode)) {
       return;
     }
-    if (opts.handleSelector && !hasSelector(event.target, opts.handleSelector, this.domNode)) {
+    if (opts.handleSelector && !eventHasSelector(event, opts.handleSelector, this.domNode)) {
       return;
     }
 
@@ -75,6 +117,7 @@ export class WasmDrag {
     this.lastEvent = event;
     this.started = false;
     this.moved = false;
+    this.aborted = false;
 
     if (opts.isSelectable && opts.nodeId) {
       opts.onNodeMouseDown?.(opts.nodeId);
@@ -94,15 +137,17 @@ export class WasmDrag {
       opts.onChanges(res.changes, res.dragItems, 'start', event);
     }
 
-    const doc = getHostForElement(this.domNode);
+    const doc = getHostForElement(event.composedPath?.()?.[0] ?? this.domNode);
+    this.boundDoc = doc;
     doc.addEventListener('pointermove', this.onPointerMove as EventListener);
     doc.addEventListener('pointerup', this.onPointerUp as EventListener);
     doc.addEventListener('pointercancel', this.onPointerUp as EventListener);
+    doc.addEventListener('touchmove', this.onTouchMove as EventListener, { passive: true });
   };
 
   private onPointerMove = (event: PointerEvent): void => {
     const opts = this.opts;
-    if (!opts || event.pointerId !== this.activePointerId) {
+    if (!opts || event.pointerId !== this.activePointerId || this.aborted) {
       return;
     }
     this.lastEvent = event;
@@ -192,15 +237,13 @@ export class WasmDrag {
   }
 
   private onPointerUp = (event: PointerEvent): void => {
+    this.activeTouchPointers.delete(event.pointerId);
     const opts = this.opts;
     if (event.pointerId !== this.activePointerId) {
       return;
     }
     this.stopAutoPan();
-    const doc = getHostForElement(this.domNode);
-    doc.removeEventListener('pointermove', this.onPointerMove as EventListener);
-    doc.removeEventListener('pointerup', this.onPointerUp as EventListener);
-    doc.removeEventListener('pointercancel', this.onPointerUp as EventListener);
+    this.detachDocListeners();
 
     const endRes = this.engine.endDrag() as {
       changed: boolean;
@@ -208,7 +251,10 @@ export class WasmDrag {
       dragItems: NodeDragItem[];
     };
 
-    if (this.moved) {
+    const target = event.target as globalThis.Node | null;
+    const releasedOutside = !(event.composedPath?.().includes(this.domNode) ?? this.domNode.contains(target));
+
+    if (releasedOutside || this.moved) {
       this.suppressNextClick(event);
     }
 
@@ -219,11 +265,14 @@ export class WasmDrag {
     this.activePointerId = null;
     this.started = false;
     this.moved = false;
+    this.aborted = false;
     this.lastEvent = null;
   };
 
   destroy(): void {
     this.stopAutoPan();
+    this.detachDocListeners();
     this.domNode.removeEventListener('pointerdown', this.onPointerDown);
+    this.domNode.removeEventListener('touchstart', this.onTouchStart);
   }
 }

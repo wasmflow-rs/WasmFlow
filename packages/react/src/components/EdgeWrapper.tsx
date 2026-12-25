@@ -6,6 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import {
+  errorMessages,
   getMarkerId,
   startHandleConnection,
   type Connection,
@@ -13,16 +14,18 @@ import {
 } from '@wasmflow/system';
 import { EdgeAnchor } from './Edges';
 import { useStoreApi } from '../contexts';
-import { useEdgesStore, useOptionsStore } from '../hooks';
+import { useEdgesStore, useOptionsStore } from '../hooks/storeHooks';
+import type { Edge } from '../types';
 
 function EdgeWrapperComponent({ id }: { id: string }) {
   const store = useStoreApi();
   const [updating, setUpdating] = useState(false);
   const [updateHover, setUpdateHover] = useState(false);
 
-  const edge = useEdgesStore((s) => s.edgeLookup.get(id));
+  const rawEdge = useEdgesStore((s) => s.edgeLookup.get(id));
   const geom = useEdgesStore((s) => s.edgeGeometries.get(id));
   const edgeTypes = useOptionsStore((s) => s.edgeTypes);
+  const defaultEdgeOptions = useOptionsStore((s) => s.defaultEdgeOptions);
   const rfId = useOptionsStore((s) => s.rfId);
   const elementsSelectable = useOptionsStore((s) => s.elementsSelectable);
   const edgesFocusable = useOptionsStore((s) => s.edgesFocusable);
@@ -30,17 +33,28 @@ function EdgeWrapperComponent({ id }: { id: string }) {
   const reconnectRadius = useOptionsStore((s) => s.reconnectRadius);
   const disableKeyboardA11y = useOptionsStore((s) => s.disableKeyboardA11y);
   const defaultMarkerColor = useOptionsStore((s) => s.defaultMarkerColor);
+  const noPanClassName = useOptionsStore((s) => s.noPanClassName);
 
-  if (!edge || edge.hidden || !geom) {
+  if (!rawEdge || rawEdge.hidden || !geom) {
     return null;
   }
 
-  const type = edge.type ?? 'default';
-  const EdgeComponent = edgeTypes[type] ?? edgeTypes.default;
+  const edge: Edge = defaultEdgeOptions ? { ...defaultEdgeOptions, ...rawEdge } : rawEdge;
+
+  let type = edge.type ?? 'default';
+  let EdgeComponent = edgeTypes[type];
+  if (EdgeComponent === undefined) {
+    store.optionsStore.getState().onError?.('011', errorMessages.error011(type));
+    type = 'default';
+    EdgeComponent = edgeTypes.default;
+  }
+
   const isSelectable = edge.selectable ?? elementsSelectable;
-  const isFocusable = edgesFocusable && isSelectable;
+  const isFocusable = edge.focusable ?? (edgesFocusable && isSelectable);
   const isDeletable = edge.deletable ?? true;
-  const reconnectMode = edge.reconnectable ?? (edgesReconnectable && Boolean(store.optionsStore.getState().onReconnect));
+  const reconnectMode =
+    edge.reconnectable ??
+    (edgesReconnectable && Boolean(store.optionsStore.getState().onReconnect));
 
   const markerStartId = edge.markerStart ? getMarkerId(edge.markerStart, rfId) : undefined;
   const markerEndId = edge.markerEnd ? getMarkerId(edge.markerEnd, rfId) : undefined;
@@ -52,7 +66,8 @@ function EdgeWrapperComponent({ id }: { id: string }) {
     oppositeHandle: { nodeId: string; id: string | null; type: HandleType },
     edgeHandleType: HandleType,
   ) => {
-    if (event.button !== 0) {
+    const isTouchOrPen = event.pointerType === 'touch' || event.pointerType === 'pen';
+    if (!isTouchOrPen && event.button !== 0) {
       return;
     }
     const opts = store.optionsStore.getState();
@@ -92,7 +107,12 @@ function EdgeWrapperComponent({ id }: { id: string }) {
 
   const onClick = (event: ReactMouseEvent<SVGGElement>) => {
     if (isSelectable) {
-      store.addSelectedEdges([id]);
+      const multi = store.selectionStore.getState().multiSelectionActive;
+      if (edge.selected && multi) {
+        store.unselectNodesAndEdges({ nodes: [], edges: [edge] });
+      } else {
+        store.addSelectedEdges([id]);
+      }
     }
     store.optionsStore.getState().onEdgeClick?.(event, edge);
   };
@@ -103,6 +123,10 @@ function EdgeWrapperComponent({ id }: { id: string }) {
 
   const onMouseEnter = (event: ReactMouseEvent<SVGGElement>) => {
     store.optionsStore.getState().onEdgeMouseEnter?.(event, edge);
+  };
+
+  const onMouseMove = (event: ReactMouseEvent<SVGGElement>) => {
+    store.optionsStore.getState().onEdgeMouseMove?.(event, edge);
   };
 
   const onMouseLeave = (event: ReactMouseEvent<SVGGElement>) => {
@@ -138,7 +162,7 @@ function EdgeWrapperComponent({ id }: { id: string }) {
   const groupClass = [
     'wasm-flow__edge',
     `wasm-flow__edge-${type}`,
-    'nopan',
+    noPanClassName,
     isSelectable ? 'selectable' : '',
     edge.selected ? 'selected' : '',
     edge.animated ? 'animated' : '',
@@ -151,20 +175,26 @@ function EdgeWrapperComponent({ id }: { id: string }) {
   return (
     <svg style={{ zIndex: geom.zIndex }}>
       <g
+        {...edge.domAttributes}
         data-id={id}
         data-testid={`wf__edge-${id}`}
         className={groupClass}
         tabIndex={isFocusable && !disableKeyboardA11y ? 0 : undefined}
-        role={isFocusable ? 'img' : undefined}
+        role={edge.ariaRole ?? (isFocusable ? 'group' : 'img')}
         aria-roledescription="edge"
-        aria-label={edge.ariaLabel ?? `Edge from ${edge.source} to ${edge.target}`}
-        aria-describedby={disableKeyboardA11y ? undefined : `wasm-flow__edge-desc-${rfId}`}
+        aria-label={
+          (edge.ariaLabel as unknown) === null
+            ? undefined
+            : (edge.ariaLabel ?? `Edge from ${edge.source} to ${edge.target}`)
+        }
+        aria-describedby={disableKeyboardA11y || !isFocusable ? undefined : `wasm-flow__edge-desc-${rfId}`}
         onClick={onClick}
         onDoubleClick={onDoubleClick}
         onMouseEnter={onMouseEnter}
+        onMouseMove={onMouseMove}
         onMouseLeave={onMouseLeave}
         onContextMenu={onContextMenu}
-        onKeyDown={onKeyDown}
+        onKeyDown={isFocusable ? onKeyDown : undefined}
         style={defaultMarkerColor ? ({ '--xy-edge-stroke': defaultMarkerColor } as any) : undefined}
       >
         {EdgeComponent ? (

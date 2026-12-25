@@ -1,0 +1,5 @@
+import type { ControlsProps } from './types.js';
+declare const Controls: import("svelte").Component<ControlsProps, {}, "">;
+type Controls = ReturnType<typeof Controls>;
+export default Controls;
+//# sourceMappingURL=Controls.svelte.d.ts.map

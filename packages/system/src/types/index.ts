@@ -331,9 +331,99 @@ export type OnReconnect<EdgeType extends EdgeBase = EdgeBase> = (
 export type ViewportHelperFunctionOptions = {
   duration?: number;
   interpolate?: 'smooth' | 'linear';
+  ease?: (t: number) => number;
 };
 export type SetCenterOptions = ViewportHelperFunctionOptions & { zoom?: number };
 export type FitBoundsOptions = ViewportHelperFunctionOptions & { padding?: Padding };
+
+export type FitViewOptionsBase<NodeType extends NodeBase = NodeBase> = {
+  padding?: Padding;
+  includeHiddenNodes?: boolean;
+  minZoom?: number;
+  maxZoom?: number;
+  duration?: number;
+  ease?: (t: number) => number;
+  interpolate?: 'smooth' | 'linear';
+  nodes?: (Partial<NodeType> & { id: string })[];
+};
+
+export type NodeLookup<NodeType extends InternalNodeBase = InternalNodeBase> = Map<string, NodeType>;
+export type ParentLookup<NodeType extends InternalNodeBase = InternalNodeBase> = Map<
+  string,
+  Map<string, NodeType>
+>;
+export type EdgeLookup<EdgeType extends EdgeBase = EdgeBase> = Map<string, EdgeType>;
+export type ConnectionLookup = Map<string, Map<string, NodeConnection>>;
+
+export type InternalNodeUpdate = {
+  id: string;
+  nodeElement: HTMLDivElement;
+  force?: boolean;
+};
+
+export type ParentExpandChild = {
+  id: string;
+  parentId: string;
+  rect: Rect;
+};
+
+export type PanZoomTransformOptions = {
+  duration?: number;
+  ease?: (t: number) => number;
+  interpolate?: 'smooth' | 'linear';
+};
+
+export type PanZoomInstance = {
+  setViewport: (viewport: Viewport, options?: PanZoomTransformOptions) => Promise<boolean>;
+  setViewportConstrained: (
+    viewport: Viewport,
+    extent: CoordinateExtent,
+    translateExtent: CoordinateExtent,
+  ) => Promise<{ x: number; y: number; k: number } | undefined>;
+  getViewport: () => Viewport;
+  syncViewport?: (viewport: Viewport) => void;
+  zoomTo?: (zoom: number, options?: PanZoomTransformOptions) => Promise<boolean>;
+  zoomBy?: (factor: number, options?: PanZoomTransformOptions) => Promise<boolean>;
+  panBy?: (dx: number, dy: number) => boolean;
+  destroy: () => void;
+};
+
+export type FitViewParamsBase<NodeType extends NodeBase = NodeBase> = {
+  nodes: NodeLookup<InternalNodeBase<NodeType>>;
+  width: number;
+  height: number;
+  panZoom: PanZoomInstance;
+  minZoom: number;
+  maxZoom: number;
+};
+
+export type OnBeforeDeleteBase<
+  NodeType extends NodeBase = NodeBase,
+  EdgeType extends EdgeBase = EdgeBase,
+> = ({
+  nodes,
+  edges,
+}: {
+  nodes: NodeType[];
+  edges: EdgeType[];
+}) => Promise<boolean | { nodes: NodeType[]; edges: EdgeType[] }>;
+
+export type ElementChangeType<ElementType extends NodeBase | EdgeBase> =
+  | NodeChange<ElementType & NodeBase>
+  | EdgeChange<ElementType & EdgeBase>;
+
+export type GetEdgeId = (params: Connection | EdgeBase) => string;
+
+export type AddEdgeOptions = {
+  getEdgeId?: GetEdgeId;
+  onError?: OnError;
+};
+
+export type ReconnectEdgeOptions = {
+  shouldReplaceId?: boolean;
+  getEdgeId?: GetEdgeId;
+  onError?: OnError;
+};
 
 export type ControlPosition =
   | 'top'

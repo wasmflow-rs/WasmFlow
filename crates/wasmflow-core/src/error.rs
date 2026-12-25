@@ -150,6 +150,37 @@ impl Diagnostic {
 pub mod error_messages {
     use crate::types::HandleType;
 
+    /// Error `001`: missing flow provider ancestor.
+    #[must_use]
+    pub fn error001(lib: &str) -> String {
+        let provider = if lib == "svelte" {
+            "SvelteFlowProvider"
+        } else {
+            "ReactFlowProvider"
+        };
+        format!(
+            "Seems like you have not used {provider} as an ancestor. Help: https://{lib}flow.dev/error#001"
+        )
+    }
+
+    /// Error `002`: recreated `nodeTypes` or `edgeTypes` object.
+    #[must_use]
+    pub fn error002() -> String {
+        "It looks like you've created a new nodeTypes or edgeTypes object. If this wasn't on purpose please define the nodeTypes/edgeTypes outside of the component or memoize them.".to_string()
+    }
+
+    /// Error `003`: unknown node type.
+    #[must_use]
+    pub fn error003(node_type: &str) -> String {
+        format!("Node type \"{node_type}\" not found. Using fallback type \"default\".")
+    }
+
+    /// Error `004`: parent container missing dimensions.
+    #[must_use]
+    pub fn error004() -> String {
+        "The parent container needs a width and a height to render the graph.".to_string()
+    }
+
     /// Error `005`: parent extent used on a root node.
     #[must_use]
     pub fn error005() -> String {
@@ -187,9 +218,57 @@ pub mod error_messages {
         format!("Couldn't create edge for {label} handle id: \"{missing}\", edge id: {edge_id}.")
     }
 
+    /// Error `009`: unknown marker type.
+    #[must_use]
+    pub fn error009(marker_type: &str) -> String {
+        format!("Marker type \"{marker_type}\" doesn't exist.")
+    }
+
+    /// Error `010`: handle rendered outside a custom node.
+    #[must_use]
+    pub fn error010() -> String {
+        "Handle: No node id found. Make sure to only use a Handle inside a custom Node.".to_string()
+    }
+
+    /// Error `011`: unknown edge type.
+    #[must_use]
+    pub fn error011(edge_type: &str) -> String {
+        format!("Edge type \"{edge_type}\" not found. Using fallback type \"default\".")
+    }
+
+    /// Error `012`: node ID does not exist.
+    #[must_use]
+    pub fn error012(id: &str) -> String {
+        format!(
+            "Node with id \"{id}\" does not exist, it may have been removed. This can happen when a node is deleted before the \"onNodeClick\" handler is called."
+        )
+    }
+
+    /// Error `013`: stylesheet not imported.
+    #[must_use]
+    pub fn error013(lib: &str) -> String {
+        format!(
+            "It seems that you haven't loaded the styles. Please import '@xyflow/{lib}/dist/style.css' or base.css to make sure everything is working properly."
+        )
+    }
+
+    /// Error `014`: `useNodeConnections` called without node ID.
+    #[must_use]
+    pub fn error014() -> String {
+        "useNodeConnections: No node ID found. Call useNodeConnections inside a custom Node or provide a node ID.".to_string()
+    }
+
     /// Error `015`: dragging an uninitialized node.
     #[must_use]
     pub fn error015() -> String {
         "It seems that you are trying to drag a node that is not initialized. Please use onNodesChange as explained in the docs.".to_string()
+    }
+
+    /// Error `016`: edge ID does not exist.
+    #[must_use]
+    pub fn error016(id: &str) -> String {
+        format!(
+            "Edge with id \"{id}\" does not exist, it may have been removed. This can happen when an edge is deleted before the \"onEdgeClick\" handler is called."
+        )
     }
 }

@@ -1,15 +1,20 @@
-import { memo, useEffect, useRef, type CSSProperties } from 'react';
+import { memo, type CSSProperties } from 'react';
 import {
   createMarkerIds,
-  WasmMinimap,
-  type MiniMapLayout,
   type PanelPosition,
   type Viewport,
 } from '@wasmflow/system';
 import { Panel } from './ui';
 import { useStoreApi } from '../contexts';
-import { useEdgesStore, useNodesStore, useOptionsStore, useViewportStore } from '../hooks';
-import type { Node } from '../types';
+import { useEdgesStore, useOptionsStore, useViewportStore } from '../hooks/storeHooks';
+
+export {
+  MiniMap,
+  MiniMapNode,
+  type MiniMapProps,
+  type MiniMapNodeProps,
+  type GetMiniMapNodeAttribute,
+} from './MiniMap';
 
 export type BackgroundVariantType = 'dots' | 'lines' | 'cross';
 export enum BackgroundVariant {
@@ -243,175 +248,6 @@ export const Controls = memo(function Controls({
   );
 });
 
-export type MiniMapProps<NodeType extends Node = Node> = {
-  position?: PanelPosition;
-  width?: number;
-  height?: number;
-  nodeColor?: string | ((node: NodeType) => string);
-  nodeStrokeColor?: string | ((node: NodeType) => string);
-  nodeStrokeWidth?: number;
-  nodeBorderRadius?: number;
-  bgColor?: string;
-  maskColor?: string;
-  maskStrokeColor?: string;
-  maskStrokeWidth?: number;
-  pannable?: boolean;
-  zoomable?: boolean;
-  inversePan?: boolean;
-  zoomStep?: number;
-  offsetScale?: number;
-  className?: string;
-  style?: CSSProperties;
-  onClick?: (event: React.MouseEvent, position: { x: number; y: number }) => void;
-  onNodeClick?: (event: React.MouseEvent, node: NodeType) => void;
-};
-
-export const MiniMap = memo(function MiniMap<NodeType extends Node = Node>({
-  position = 'bottom-right',
-  width = 200,
-  height = 150,
-  nodeColor,
-  nodeStrokeColor,
-  nodeStrokeWidth,
-  nodeBorderRadius = 5,
-  bgColor,
-  maskColor,
-  maskStrokeColor,
-  maskStrokeWidth,
-  pannable = false,
-  zoomable = false,
-  inversePan = false,
-  zoomStep = 1,
-  offsetScale = 5,
-  className,
-  style,
-  onClick,
-  onNodeClick,
-}: MiniMapProps<NodeType>) {
-  const store = useStoreApi<NodeType>();
-  const svgRef = useRef<SVGSVGElement>(null);
-  const controllerRef = useRef<WasmMinimap | null>(null);
-  const viewScaleRef = useRef(1);
-
-  const nodeVersion = useNodesStore((s) => s.version);
-  const transform = useViewportStore((s) => s.transform);
-  const rfId = useOptionsStore((s) => s.rfId);
-  const ariaLabel = useOptionsStore((s) => s.ariaLabelConfig['minimap.ariaLabel']);
-
-  // Compute entire MiniMap layout in Rust/WASM
-  const layout = store.engine.computeMiniMapLayout(width, height, offsetScale) as MiniMapLayout;
-  viewScaleRef.current = layout.viewScale;
-
-  // Keep reactive deps active
-  void nodeVersion;
-  void transform;
-
-  useEffect(() => {
-    const svg = svgRef.current;
-    if (!svg) {
-      return;
-    }
-    const ctrl = new WasmMinimap(svg, store.engine);
-    controllerRef.current = ctrl;
-    return () => {
-      ctrl.destroy();
-      controllerRef.current = null;
-    };
-  }, [store]);
-
-  useEffect(() => {
-    controllerRef.current?.update({
-      pannable,
-      zoomable,
-      inversePan,
-      zoomStep,
-      getViewScale: () => viewScaleRef.current,
-      onViewportChange: (vp) => store.setViewportState(vp),
-    });
-  }, [pannable, zoomable, inversePan, zoomStep, store]);
-
-  const labelledBy = `wasm-flow__minimap-desc-${rfId}`;
-
-  return (
-    <Panel
-      position={position}
-      className={['wasm-flow__minimap', className].filter(Boolean).join(' ')}
-      style={
-        {
-          ...style,
-          '--xy-minimap-background-color-props': bgColor,
-          '--xy-minimap-mask-background-color-props': maskColor,
-          '--xy-minimap-mask-stroke-color-props': maskStrokeColor,
-          '--xy-minimap-mask-stroke-width-props':
-            maskStrokeWidth !== undefined ? maskStrokeWidth * layout.viewScale : undefined,
-        } as CSSProperties
-      }
-      data-testid="wf__minimap"
-    >
-      <svg
-        ref={svgRef}
-        width={width}
-        height={height}
-        viewBox={layout.viewBox}
-        className="wasm-flow__minimap-svg"
-        role="img"
-        aria-labelledby={labelledBy}
-        onClick={(e) => {
-          if (!onClick || !svgRef.current) {
-            return;
-          }
-          const r = svgRef.current.getBoundingClientRect();
-          const x = layout.x + ((e.clientX - r.left) / r.width) * layout.width;
-          const y = layout.y + ((e.clientY - r.top) / r.height) * layout.height;
-          onClick(e, { x, y });
-        }}
-      >
-        <title id={labelledBy}>{ariaLabel}</title>
-        {layout.nodes.map((mn) => {
-          const userNode = store.nodesStore.getState().nodes.find((n) => n.id === mn.id);
-          const fill =
-            typeof nodeColor === 'function' && userNode ? nodeColor(userNode) : typeof nodeColor === 'string' ? nodeColor : undefined;
-          const stroke =
-            typeof nodeStrokeColor === 'function' && userNode
-              ? nodeStrokeColor(userNode)
-              : typeof nodeStrokeColor === 'string'
-                ? nodeStrokeColor
-                : undefined;
-          return (
-            <rect
-              key={mn.id}
-              x={mn.x}
-              y={mn.y}
-              width={mn.width}
-              height={mn.height}
-              rx={nodeBorderRadius}
-              ry={nodeBorderRadius}
-              className={`wasm-flow__minimap-node ${mn.selected ? 'selected' : ''}`}
-              fill={fill}
-              stroke={stroke}
-              strokeWidth={nodeStrokeWidth}
-              onClick={
-                onNodeClick && userNode
-                  ? (e) => {
-                      e.stopPropagation();
-                      onNodeClick(e, userNode);
-                    }
-                  : undefined
-              }
-            />
-          );
-        })}
-        <path
-          className="wasm-flow__minimap-mask"
-          d={layout.maskPath}
-          fillRule="evenodd"
-          pointerEvents="none"
-        />
-      </svg>
-    </Panel>
-  );
-});
-
 export function MarkerDefinitions() {
   const edges = useEdgesStore((s) => s.edges);
   const rfId = useOptionsStore((s) => s.rfId);
@@ -423,7 +259,11 @@ export function MarkerDefinitions() {
   }
 
   return (
-    <svg className="wasm-flow__marker" aria-hidden="true" style={{ position: 'absolute', top: 0, left: 0, width: 0, height: 0 }}>
+    <svg
+      className="wasm-flow__marker"
+      aria-hidden="true"
+      style={{ position: 'absolute', top: 0, left: 0, width: 0, height: 0 }}
+    >
       <defs>
         {markers.map((m) => (
           <marker

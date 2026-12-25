@@ -1,0 +1,5 @@
+import type { BaseEdgeProps } from '../../types/index.js';
+declare const BaseEdge: import("svelte").Component<BaseEdgeProps, {}, "">;
+type BaseEdge = ReturnType<typeof BaseEdge>;
+export default BaseEdge;
+//# sourceMappingURL=BaseEdge.svelte.d.ts.map

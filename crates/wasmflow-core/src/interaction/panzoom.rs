@@ -145,8 +145,9 @@ impl PanZoomEngine {
         self.viewport
     }
 
-    /// Syncs the viewport from controlled React props without cancelling non-conflicting state.
+    /// Syncs the viewport silently from controlled props, cancelling any running transition.
     pub fn sync_viewport(&mut self, vp: Viewport) -> bool {
+        self.transition = None;
         if self.viewport == vp {
             return false;
         }
@@ -347,38 +348,47 @@ impl PanZoomEngine {
         None
     }
 
+    /// Samples the active transition at an already-eased interpolation factor `t`,
+    /// supporting both [`ViewportInterpolate::Linear`] and van Wijk/Nuij [`ViewportInterpolate::Smooth`] paths.
+    pub fn sample_transition_at(&mut self, t: f64) -> Option<Viewport> {
+        let tr = self.transition?;
+        let next = match tr.interpolate {
+            ViewportInterpolate::Linear => Viewport {
+                x: tr.start.x + (tr.target.x - tr.start.x) * t,
+                y: tr.start.y + (tr.target.y - tr.start.y) * t,
+                zoom: tr.start.zoom + (tr.target.zoom - tr.start.zoom) * t,
+            },
+            ViewportInterpolate::Smooth => interpolate_zoom_view(
+                tr.start,
+                tr.target,
+                tr.viewport_width,
+                tr.viewport_height,
+                t,
+            ),
+        };
+        self.viewport = self.constrain_viewport(next);
+        Some(self.viewport)
+    }
+
+    /// Snaps the active transition to its constrained target and clears transition state.
+    pub fn finish_transition(&mut self) -> Option<Viewport> {
+        let tr = self.transition.take()?;
+        self.viewport = self.constrain_viewport(tr.target);
+        Some(self.viewport)
+    }
+
     /// Advances the active transition to `now_ms`.
     /// Returns `Some((viewport, done))` when a transition was active.
     pub fn tick_transition(&mut self, now_ms: f64) -> Option<(Viewport, bool)> {
         let tr = self.transition?;
         let raw_t = clamp((now_ms - tr.start_time_ms) / tr.duration_ms, 0.0, 1.0);
-        let eased = cubic_in_out(raw_t);
-        let done = raw_t >= 1.0;
-
-        let next = if done {
-            tr.target
-        } else {
-            match tr.interpolate {
-                ViewportInterpolate::Linear => Viewport {
-                    x: tr.start.x + (tr.target.x - tr.start.x) * eased,
-                    y: tr.start.y + (tr.target.y - tr.start.y) * eased,
-                    zoom: tr.start.zoom + (tr.target.zoom - tr.start.zoom) * eased,
-                },
-                ViewportInterpolate::Smooth => interpolate_zoom_view(
-                    tr.start,
-                    tr.target,
-                    tr.viewport_width,
-                    tr.viewport_height,
-                    eased,
-                ),
-            }
-        };
-
-        self.viewport = self.constrain_viewport(next);
-        if done {
-            self.transition = None;
+        if raw_t >= 1.0 {
+            let final_vp = self.finish_transition()?;
+            return Some((final_vp, true));
         }
-        Some((self.viewport, done))
+        let eased = cubic_in_out(raw_t);
+        let vp = self.sample_transition_at(eased)?;
+        Some((vp, false))
     }
 
     /// Cancels any active viewport transition.

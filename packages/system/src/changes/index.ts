@@ -5,8 +5,14 @@ import type {
   Dimensions,
   EdgeBase,
   EdgeChange,
+  ElementChangeType,
+  InternalNodeBase,
   NodeBase,
   NodeChange,
+  NodeLookup,
+  NodeOrigin,
+  ParentExpandChild,
+  ParentLookup,
   PositionChange,
   RemoveChange,
   ReplaceChange,
@@ -16,9 +22,16 @@ import type {
 } from '../types';
 import { getWasm } from '../wasm';
 
+type ChangeOfType<ChangeType extends { type: string }, T extends ChangeType['type']> = Extract<
+  ChangeType,
+  { type: T }
+>;
+
 export function selectionChange(id: string, selected: boolean): SelectionChange {
   return { id, type: 'select', selected };
 }
+
+export const createSelectionChange = selectionChange;
 
 export function positionChange(id: string, position: XYPosition, dragging?: boolean): PositionChange {
   return { id, type: 'position', position, ...(dragging !== undefined ? { dragging } : {}) };
@@ -48,12 +61,71 @@ export function updateChange<T extends { id: string }>(id: string, item: Partial
   return { id, item, type: 'update' };
 }
 
+export function dataChange<Data = Record<string, unknown>>(id: string, data: Data, replace: true): DataChange<Data>;
+export function dataChange<Data = Record<string, unknown>>(
+  id: string,
+  data: Partial<Data>,
+  replace?: false,
+): DataChange<Data>;
 export function dataChange<Data = Record<string, unknown>>(
   id: string,
   data: Partial<Data>,
   replace?: boolean,
 ): DataChange<Data> {
   return (replace ? { id, type: 'data', data, replace: true } : { id, type: 'data', data }) as DataChange<Data>;
+}
+
+export function getSelectionChanges(
+  items: Map<string, { id: string; selected?: boolean }>,
+  selectedIds: Set<string> = new Set(),
+): SelectionChange[] {
+  const changes: SelectionChange[] = [];
+
+  for (const [, item] of items) {
+    const willBeSelected = selectedIds.has(item.id);
+
+    if (!(item.selected === undefined && !willBeSelected) && item.selected !== willBeSelected) {
+      changes.push(selectionChange(item.id, willBeSelected));
+    }
+  }
+
+  return changes;
+}
+
+export function getDeselectionChanges(
+  items: Map<string, { id: string; selected?: boolean }>,
+  deselectedIds: Set<string> | null = new Set(),
+): SelectionChange[] {
+  const changes: SelectionChange[] = [];
+
+  for (const [, item] of items) {
+    const shouldDeselect = deselectedIds ? deselectedIds.has(item.id) : true;
+
+    if (shouldDeselect && item.selected) {
+      changes.push(selectionChange(item.id, false));
+    }
+  }
+
+  return changes;
+}
+
+export function handleParentExpand(
+  children: ParentExpandChild[],
+  nodeLookup: NodeLookup,
+  parentLookup: ParentLookup,
+  nodeOrigin: NodeOrigin = [0, 0],
+): (DimensionChange | PositionChange)[] {
+  const nodesArray = Array.from(nodeLookup.values()) as InternalNodeBase[];
+  const parentsArray = Array.from(parentLookup.entries()).map(([parentId, childMap]) => ({
+    parentId,
+    childIds: Array.from(childMap.keys()),
+  }));
+  return getWasm().handleExpandParent(
+    children,
+    nodesArray,
+    parentsArray,
+    nodeOrigin,
+  ) as (DimensionChange | PositionChange)[];
 }
 
 export function applyNodeChanges<NodeType extends NodeBase = NodeBase>(
@@ -78,39 +150,68 @@ export function applyEdgeChanges<EdgeType extends EdgeBase = EdgeBase>(
 
 export class Changeset<
   ElementType extends NodeBase | EdgeBase,
-  ChangeType extends NodeChange<NodeBase> | EdgeChange<EdgeBase>,
+  ChangeType extends ElementChangeType<ElementType>,
 > {
+  private changeTypes: Partial<Record<ChangeType['type'], boolean>> = {};
   private changeMap = new Map<string, ChangeType[]>();
-  private addChanges = new Map<string, AddChange<ElementType>>();
+  private addChanges = new Map<string, ChangeOfType<ChangeType, 'add'>>();
 
   constructor(private applyFn: (changes: ChangeType[], elements: ElementType[]) => ElementType[]) {}
 
   add(change: ChangeType | ChangeType[]): void {
     const list = Array.isArray(change) ? change : [change];
     for (const item of list) {
+      this.changeTypes[item.type as ChangeType['type']] = true;
       if (item.type === 'add') {
-        this.addChanges.set(item.id, item as AddChange<ElementType>);
+        this.addChanges.set(item.id, item as ChangeOfType<ChangeType, 'add'>);
+        continue;
+      }
+      const arr = this.changeMap.get(item.id);
+      if (arr) {
+        arr.push(item);
       } else {
-        const arr = this.changeMap.get(item.id);
-        if (arr) {
-          arr.push(item);
-        } else {
-          this.changeMap.set(item.id, [item]);
-        }
+        this.changeMap.set(item.id, [item]);
       }
     }
   }
 
-  getForElement(id: string): ChangeType[] {
-    return this.changeMap.get(id) ?? [];
+  remove(change: ChangeType): void {
+    if (change.type === 'add') {
+      if (this.addChanges.get(change.id) === change) {
+        this.addChanges.delete(change.id);
+      }
+      return;
+    }
+
+    const changes = this.changeMap.get(change.id);
+    if (!changes) {
+      return;
+    }
+
+    const index = changes.indexOf(change);
+    if (index < 0) {
+      return;
+    }
+
+    if (changes.length === 1) {
+      this.changeMap.delete(change.id);
+      return;
+    }
+
+    changes.splice(index, 1);
   }
 
-  removeForElement(id: string): void {
-    this.changeMap.delete(id);
-    this.addChanges.delete(id);
+  getForElement(elementId: string): ChangeType[] {
+    return this.changeMap.get(elementId) ?? [];
+  }
+
+  removeForElement(elementId: string): void {
+    this.changeMap.delete(elementId);
+    this.addChanges.delete(elementId);
   }
 
   clear(): void {
+    this.changeTypes = {};
     this.changeMap.clear();
     this.addChanges.clear();
   }
@@ -119,12 +220,51 @@ export class Changeset<
     return this.changeMap.size === 0 && this.addChanges.size === 0;
   }
 
+  *[Symbol.iterator](): Iterator<ChangeType> {
+    yield* this.addChanges.values();
+    for (const changes of this.changeMap.values()) {
+      yield* changes;
+    }
+  }
+
+  getNewElements(): ElementType[] {
+    const newElements: ElementType[] = [];
+    for (const change of this.addChanges.values()) {
+      newElements.push(change.item as ElementType);
+    }
+    return newElements;
+  }
+
   toArray(): ChangeType[] {
-    const out: ChangeType[] = [...(this.addChanges.values() as unknown as ChangeType[])];
+    const out: ChangeType[] = [];
+    for (const change of this.addChanges.values()) {
+      out.push(change);
+    }
     for (const arr of this.changeMap.values()) {
-      out.push(...arr);
+      for (const change of arr) {
+        out.push(change);
+      }
     }
     return out;
+  }
+
+  getByType<T extends ChangeType['type']>(changeType: T): ChangeOfType<ChangeType, T>[] {
+    if (this.changeTypes[changeType]) {
+      if (changeType === 'add') {
+        return Array.from(this.addChanges.values()) as unknown as ChangeOfType<ChangeType, T>[];
+      }
+
+      const changesOfType: ChangeOfType<ChangeType, T>[] = [];
+      for (const changes of this.changeMap.values()) {
+        for (const change of changes) {
+          if (change.type === changeType) {
+            changesOfType.push(change as ChangeOfType<ChangeType, T>);
+          }
+        }
+      }
+      return changesOfType;
+    }
+    return [];
   }
 
   applyTo(elements: ElementType[]): ElementType[] {
@@ -142,6 +282,18 @@ export class NodeChangeset<NodeType extends NodeBase = NodeBase> extends Changes
       this.add(changes);
     }
   }
+
+  getForNode(nodeId: string): NodeChange<NodeType>[] {
+    return this.getForElement(nodeId);
+  }
+
+  removeForNode(nodeId: string): void {
+    this.removeForElement(nodeId);
+  }
+
+  getNewNodes(): NodeType[] {
+    return this.getNewElements();
+  }
 }
 
 export class EdgeChangeset<EdgeType extends EdgeBase = EdgeBase> extends Changeset<
@@ -153,5 +305,17 @@ export class EdgeChangeset<EdgeType extends EdgeBase = EdgeBase> extends Changes
     if (changes) {
       this.add(changes);
     }
+  }
+
+  getForEdge(edgeId: string): EdgeChange<EdgeType>[] {
+    return this.getForElement(edgeId);
+  }
+
+  removeForEdge(edgeId: string): void {
+    this.removeForElement(edgeId);
+  }
+
+  getNewEdges(): EdgeType[] {
+    return this.getNewElements();
   }
 }

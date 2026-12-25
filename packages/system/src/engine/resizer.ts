@@ -37,6 +37,7 @@ export class WasmResizer {
   private opts: WasmResizerOptions | null = null;
   private activePointerId: number | null = null;
   private paneBounds: DOMRect | null = null;
+  private boundDoc: Document | ShadowRoot | null = null;
 
   constructor(
     private domNode: HTMLElement,
@@ -47,6 +48,16 @@ export class WasmResizer {
 
   update(options: WasmResizerOptions): void {
     this.opts = options;
+  }
+
+  private detachDocListeners(): void {
+    if (!this.boundDoc) {
+      return;
+    }
+    this.boundDoc.removeEventListener('pointermove', this.onPointerMove as EventListener);
+    this.boundDoc.removeEventListener('pointerup', this.onPointerUp as EventListener);
+    this.boundDoc.removeEventListener('pointercancel', this.onPointerUp as EventListener);
+    this.boundDoc = null;
   }
 
   private onPointerDown = (event: PointerEvent): void => {
@@ -83,7 +94,8 @@ export class WasmResizer {
     this.activePointerId = event.pointerId;
     opts.onResizeStart?.(event, startParams);
 
-    const doc = getHostForElement(this.domNode);
+    const doc = getHostForElement(event.composedPath?.()?.[0] ?? this.domNode);
+    this.boundDoc = doc;
     doc.addEventListener('pointermove', this.onPointerMove as EventListener);
     doc.addEventListener('pointerup', this.onPointerUp as EventListener);
     doc.addEventListener('pointercancel', this.onPointerUp as EventListener);
@@ -118,10 +130,7 @@ export class WasmResizer {
     if (event.pointerId !== this.activePointerId) {
       return;
     }
-    const doc = getHostForElement(this.domNode);
-    doc.removeEventListener('pointermove', this.onPointerMove as EventListener);
-    doc.removeEventListener('pointerup', this.onPointerUp as EventListener);
-    doc.removeEventListener('pointercancel', this.onPointerUp as EventListener);
+    this.detachDocListeners();
     this.activePointerId = null;
 
     const res = this.engine.endResize() as { params: ResizeParams; change: NodeChange } | undefined;
@@ -132,6 +141,7 @@ export class WasmResizer {
   };
 
   destroy(): void {
+    this.detachDocListeners();
     this.domNode.removeEventListener('pointerdown', this.onPointerDown);
   }
 }

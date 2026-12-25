@@ -6,13 +6,13 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type WheelEvent as ReactWheelEvent,
 } from 'react';
 import {
   ConnectionLineType,
   ConnectionMode,
   defaultAriaLabelConfig,
   infiniteExtent,
-  isInputDOMNode,
   PanOnScrollMode,
   SelectionMode,
   WasmDrag,
@@ -28,16 +28,28 @@ import { NodeWrapper } from './components/NodeWrapper';
 import { EdgeWrapper } from './components/EdgeWrapper';
 import { ConnectionLine } from './components/ConnectionLine';
 import { MarkerDefinitions } from './components/Additional';
+import { BatchProvider } from './components/BatchProvider';
+import { SelectionListener } from './components/SelectionListener';
 import { A11yDescriptions, Attribution } from './components/ui';
 import { StoreContext, useStoreApi } from './contexts';
+import { HandleConfigProvider } from './contexts/HandleConfigContext';
 import {
   useConnectionStore,
-  useEdgesStore,
+  useGlobalKeyHandler,
+  useIsomorphicLayoutEffect,
   useKeyPress,
+  useNodeOrEdgeTypesWarning,
   useNodesStore,
+  useOnInitHandler,
   useOptionsStore,
+  useResizeHandler,
+  useResizeObserver,
   useSelectionStore,
+  useStylesLoadedWarning,
   useViewportStore,
+  useViewportSync,
+  useVisibleEdgeIds,
+  useVisibleNodeIds,
   useWasmFlow,
 } from './hooks';
 import { WasmFlowStore } from './store';
@@ -68,21 +80,28 @@ function useResolvedColorMode(mode: WasmFlowProps['colorMode'] = 'light'): 'ligh
   return resolved;
 }
 
-function NodeRenderer() {
-  const visibleNodeIds = useNodesStore((s) => s.visibleNodeIds);
+function NodeRenderer({ onlyRenderVisibleElements }: { onlyRenderVisibleElements: boolean }) {
+  const visibleNodeIds = useVisibleNodeIds(onlyRenderVisibleElements);
+  const resizeObserver = useResizeObserver();
   return (
-    <div className="wasm-flow__nodes" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}>
+    <div
+      className="wasm-flow__nodes"
+      style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
+    >
       {visibleNodeIds.map((id) => (
-        <NodeWrapper key={id} id={id} />
+        <NodeWrapper key={id} id={id} resizeObserver={resizeObserver} />
       ))}
     </div>
   );
 }
 
-function EdgeRenderer() {
-  const visibleEdgeIds = useEdgesStore((s) => s.visibleEdgeIds);
+function EdgeRenderer({ onlyRenderVisibleElements }: { onlyRenderVisibleElements: boolean }) {
+  const visibleEdgeIds = useVisibleEdgeIds(onlyRenderVisibleElements);
   return (
-    <div className="wasm-flow__edges" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}>
+    <div
+      className="wasm-flow__edges"
+      style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
+    >
       <MarkerDefinitions />
       {visibleEdgeIds.map((id) => (
         <EdgeWrapper key={id} id={id} />
@@ -91,7 +110,11 @@ function EdgeRenderer() {
   );
 }
 
-function NodesSelection() {
+function NodesSelection({
+  onSelectionContextMenu,
+}: {
+  onSelectionContextMenu?: (event: ReactMouseEvent, nodes: Node[]) => void;
+}) {
   const store = useStoreApi();
   const rectRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<WasmDrag | null>(null);
@@ -101,7 +124,9 @@ function NodesSelection() {
 
   void nodeVersion;
 
-  const selected = store.nodesStore.getState().internalNodes.filter((n) => n.selected && !n.hidden);
+  const selected = store.nodesStore
+    .getState()
+    .internalNodes.filter((n) => n.selected && !n.hidden);
   const show = active && selected.length > 1;
 
   useEffect(() => {
@@ -173,6 +198,13 @@ function NodesSelection() {
           height: maxY - minY,
           transform: `translate(${minX}px, ${minY}px)`,
         }}
+        onContextMenu={(event) => {
+          if (!onSelectionContextMenu) {
+            return;
+          }
+          const userNodes = store.nodesStore.getState().nodes.filter((n) => n.selected);
+          onSelectionContextMenu(event, userNodes);
+        }}
       />
     </div>
   );
@@ -199,33 +231,174 @@ function UserSelection() {
 function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
   props: WasmFlowProps<NodeType, EdgeType>,
 ) {
+  const {
+    nodes,
+    edges,
+    defaultNodes,
+    defaultEdges,
+    nodeTypes,
+    edgeTypes,
+    defaultEdgeOptions,
+    onNodesChange,
+    onEdgesChange,
+    onConnect,
+    onConnectStart,
+    onConnectEnd,
+    onClickConnectStart,
+    onClickConnectEnd,
+    onReconnect,
+    onReconnectStart,
+    onReconnectEnd,
+    onNodesDelete,
+    onEdgesDelete,
+    onDelete,
+    onBeforeDelete,
+    onNodeClick,
+    onNodeDoubleClick,
+    onNodeMouseEnter,
+    onNodeMouseMove,
+    onNodeMouseLeave,
+    onNodeContextMenu,
+    onNodeDragStart,
+    onNodeDrag,
+    onNodeDragStop,
+    onSelectionDragStart,
+    onSelectionDrag,
+    onSelectionDragStop,
+    onSelectionStart,
+    onSelectionEnd,
+    onSelectionContextMenu,
+    onSelectionChange,
+    onEdgeClick,
+    onEdgeDoubleClick,
+    onEdgeMouseEnter,
+    onEdgeMouseMove,
+    onEdgeMouseLeave,
+    onEdgeContextMenu,
+    onPaneScroll,
+    onPaneClick,
+    onPaneContextMenu,
+    onPaneMouseEnter,
+    onPaneMouseMove,
+    onPaneMouseLeave,
+    onMoveStart,
+    onMove,
+    onMoveEnd,
+    onViewportChange,
+    onInit,
+    onError,
+    isValidConnection,
+    connectionMode = ConnectionMode.Strict,
+    connectionLineType = ConnectionLineType.Bezier,
+    connectionLineStyle,
+    connectionLineComponent,
+    connectionLineContainerStyle,
+    connectionLineWrapperStyles,
+    connectionRadius = 20,
+    connectionDragThreshold = 1,
+    connectOnClick = true,
+    edgesReconnectable,
+    reconnectRadius = 10,
+    defaultMarkerColor,
+    defaultViewport,
+    viewport,
+    fitView = false,
+    fitViewOptions,
+    minZoom = 0.5,
+    maxZoom = 2,
+    translateExtent = infiniteExtent,
+    nodeExtent = infiniteExtent,
+    nodeOrigin = DEFAULT_NODE_ORIGIN,
+    snapToGrid = false,
+    snapGrid = DEFAULT_SNAP_GRID,
+    nodesDraggable = true,
+    nodesConnectable = true,
+    nodesFocusable = true,
+    edgesFocusable = true,
+    elementsSelectable = true,
+    selectNodesOnDrag = true,
+    elevateNodesOnSelect = true,
+    elevateEdgesOnSelect = false,
+    zIndexMode = 'basic',
+    onlyRenderVisibleElements = false,
+    autoPanOnConnect = true,
+    autoPanOnNodeDrag = true,
+    autoPanOnSelection = true,
+    autoPanOnNodeFocus = true,
+    autoPanSpeed = 15,
+    clickDistance = 0,
+    nodeDragThreshold = 1,
+    paneDragThreshold = 1,
+    panOnDrag = true,
+    panOnScroll = false,
+    panOnScrollMode = PanOnScrollMode.Free,
+    panOnScrollSpeed = 0.5,
+    preventScrolling = true,
+    zoomOnScroll = true,
+    zoomOnPinch = true,
+    zoomOnDoubleClick = true,
+    selectionOnDrag = false,
+    selectionMode = SelectionMode.Partial,
+    selectionKeyCode = 'Shift',
+    multiSelectionKeyCode = ['Meta', 'Control'],
+    deleteKeyCode = ['Backspace', 'Delete'],
+    panActivationKeyCode = 'Space',
+    zoomActivationKeyCode = null,
+    disableKeyboardA11y = false,
+    noDragClassName = 'nodrag',
+    noWheelClassName = 'nowheel',
+    noPanClassName = 'nopan',
+    colorMode,
+    forceColorMode,
+    width,
+    height,
+    debug = false,
+    ariaLabelConfig,
+    proOptions,
+    attributionPosition,
+    id,
+    className,
+    style,
+    children,
+    ...rest
+  } = props;
+
   const store = useStoreApi<NodeType, EdgeType>();
   const instance = useWasmFlow<NodeType, EdgeType>();
   const rootRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLDivElement>(null);
-  const initCalledRef = useRef(false);
-  const selectionStartRef = useRef<{ startX: number; startY: number; rect: DOMRect } | null>(null);
+  const selectionStartRef = useRef<{
+    startX: number;
+    startY: number;
+    rect: DOMRect;
+    started: boolean;
+  } | null>(null);
 
   const transform = useViewportStore((s) => s.transform);
   const paneDragging = useViewportStore((s) => s.paneDragging);
   const userSelectionActive = useSelectionStore((s) => s.userSelectionActive);
   const connectionInProgress = useConnectionStore((s) => s.connection.inProgress);
-  const panOnDrag = useOptionsStore((s) => s.panOnDrag);
-  const selectionOnDrag = useOptionsStore((s) => s.selectionOnDrag);
-  const selectionMode = useOptionsStore((s) => s.selectionMode);
+  const storePanOnDrag = useOptionsStore((s) => s.panOnDrag);
+  const storeSelectionOnDrag = useOptionsStore((s) => s.selectionOnDrag);
+  const storeSelectionMode = useOptionsStore((s) => s.selectionMode);
 
-  const multiPressed = useKeyPress(props.multiSelectionKeyCode ?? ['Meta', 'Control']);
-  const selPressed = useKeyPress(props.selectionKeyCode ?? 'Shift');
-  const panKeyPressed = useKeyPress(props.panActivationKeyCode ?? 'Space');
-  const zoomKeyPressed = useKeyPress(props.zoomActivationKeyCode ?? null);
+  const selPressed = useKeyPress(selectionKeyCode);
+  const panKeyPressed = useKeyPress(panActivationKeyCode);
+  const zoomKeyPressed = useKeyPress(zoomActivationKeyCode);
 
-  const resolvedColor = useResolvedColorMode(props.colorMode);
-  const selectionActive = selPressed || (selectionOnDrag && !panKeyPressed);
+  useGlobalKeyHandler({ deleteKeyCode, multiSelectionKeyCode });
+  useNodeOrEdgeTypesWarning(nodeTypes);
+  useNodeOrEdgeTypesWarning(edgeTypes);
+  useStylesLoadedWarning();
+  useResizeHandler(paneRef);
+  useViewportSync(viewport);
+  useOnInitHandler(onInit, instance);
 
-  // Sync key states
-  useEffect(() => {
-    store.selectionStore.setState({ multiSelectionActive: multiPressed });
-  }, [multiPressed, store]);
+  const resolvedColor = useResolvedColorMode(forceColorMode ?? colorMode);
+  const panOnDragLeft =
+    storePanOnDrag === true || (Array.isArray(storePanOnDrag) && storePanOnDrag.includes(0));
+  const selectionActive =
+    elementsSelectable && (selPressed || (storeSelectionOnDrag && !panOnDragLeft && !panKeyPressed));
 
   useEffect(() => {
     store.optionsStore.setState({
@@ -234,159 +407,138 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
     });
   }, [panKeyPressed, zoomKeyPressed, store]);
 
-  // Global Delete/Backspace handler
-  useEffect(() => {
-    const deleteCodes =
-      props.deleteKeyCode === null
-        ? []
-        : Array.isArray(props.deleteKeyCode)
-          ? props.deleteKeyCode
-          : [props.deleteKeyCode ?? 'Backspace', 'Delete'];
-    if (!deleteCodes.length) {
-      return;
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isInputDOMNode(e)) {
-        return;
-      }
-      if (deleteCodes.includes(e.key)) {
-        const selectedNodes = store.nodesStore.getState().nodes.filter((n) => n.selected);
-        const selectedEdges = store.edgesStore.getState().edges.filter((ed) => ed.selected);
-        if (selectedNodes.length || selectedEdges.length) {
-          e.preventDefault();
-          void store.deleteElements({ nodes: selectedNodes, edges: selectedEdges });
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [props.deleteKeyCode, store]);
-
   const mergedNodeTypes = useMemo(
-    () => ({ ...builtinNodeTypes, ...(props.nodeTypes ?? {}) }),
-    [props.nodeTypes],
+    () => ({ ...builtinNodeTypes, ...(nodeTypes ?? {}) }),
+    [nodeTypes],
   );
   const mergedEdgeTypes = useMemo(
-    () => ({ ...builtinEdgeTypes, ...(props.edgeTypes ?? {}) }),
-    [props.edgeTypes],
+    () => ({ ...builtinEdgeTypes, ...(edgeTypes ?? {}) }),
+    [edgeTypes],
   );
   const mergedAriaLabelConfig = useMemo(
-    () => ({ ...defaultAriaLabelConfig, ...(props.ariaLabelConfig ?? {}) }),
-    [props.ariaLabelConfig],
+    () => ({ ...defaultAriaLabelConfig, ...(ariaLabelConfig ?? {}) }),
+    [ariaLabelConfig],
   );
 
-  // Sync store options from props
-  useEffect(() => {
+  // Sync store options synchronously before child effects run.
+  useIsomorphicLayoutEffect(() => {
     store.optionsStore.setState({
       nodeTypes: mergedNodeTypes,
       edgeTypes: mergedEdgeTypes,
-      defaultEdgeOptions: props.defaultEdgeOptions,
-      defaultMarkerColor: props.defaultMarkerColor,
-      hasDefaultNodes: props.defaultNodes !== undefined && props.nodes === undefined,
-      hasDefaultEdges: props.defaultEdges !== undefined && props.edges === undefined,
-      minZoom: props.minZoom ?? 0.5,
-      maxZoom: props.maxZoom ?? 2,
-      translateExtent: props.translateExtent ?? infiniteExtent,
-      nodeExtent: props.nodeExtent ?? infiniteExtent,
-      nodeOrigin: props.nodeOrigin ?? DEFAULT_NODE_ORIGIN,
-      snapToGrid: props.snapToGrid ?? false,
-      snapGrid: props.snapGrid ?? DEFAULT_SNAP_GRID,
-      nodesDraggable: props.nodesDraggable ?? true,
-      nodesConnectable: props.nodesConnectable ?? true,
-      nodesFocusable: props.nodesFocusable ?? true,
-      edgesFocusable: props.edgesFocusable ?? true,
-      edgesReconnectable: props.edgesReconnectable ?? Boolean(props.onReconnect),
-      elementsSelectable: props.elementsSelectable ?? true,
-      selectNodesOnDrag: props.selectNodesOnDrag ?? true,
-      elevateNodesOnSelect: props.elevateNodesOnSelect ?? true,
-      elevateEdgesOnSelect: props.elevateEdgesOnSelect ?? false,
-      zIndexMode: props.zIndexMode ?? 'basic',
-      onlyRenderVisibleElements: props.onlyRenderVisibleElements ?? false,
-      autoPanOnConnect: props.autoPanOnConnect ?? true,
-      autoPanOnNodeDrag: props.autoPanOnNodeDrag ?? true,
-      autoPanSpeed: props.autoPanSpeed ?? 15,
-      nodeDragThreshold: props.nodeDragThreshold ?? 1,
-      paneDragThreshold: props.paneDragThreshold ?? 0,
-      connectionRadius: props.connectionRadius ?? 20,
-      connectionDragThreshold: props.connectionDragThreshold ?? 1,
-      connectionMode: props.connectionMode ?? ConnectionMode.Strict,
-      connectionLineType: props.connectionLineType ?? ConnectionLineType.Bezier,
-      connectionLineComponent: props.connectionLineComponent,
-      connectOnClick: props.connectOnClick ?? true,
-      reconnectRadius: props.reconnectRadius ?? 10,
-      panOnDrag: props.panOnDrag ?? true,
-      panOnScroll: props.panOnScroll ?? false,
-      panOnScrollMode: props.panOnScrollMode ?? PanOnScrollMode.Free,
-      panOnScrollSpeed: props.panOnScrollSpeed ?? 0.5,
-      preventScrolling: props.preventScrolling ?? true,
-      zoomOnScroll: props.zoomOnScroll ?? true,
-      zoomOnPinch: props.zoomOnPinch ?? true,
-      zoomOnDoubleClick: props.zoomOnDoubleClick ?? true,
-      selectionOnDrag: props.selectionOnDrag ?? false,
-      selectionMode: props.selectionMode ?? SelectionMode.Partial,
-      disableKeyboardA11y: props.disableKeyboardA11y ?? false,
-      noDragClassName: props.noDragClassName ?? 'nodrag',
-      noWheelClassName: props.noWheelClassName ?? 'nowheel',
-      noPanClassName: props.noPanClassName ?? 'nopan',
+      defaultEdgeOptions,
+      defaultMarkerColor,
+      hasDefaultNodes: defaultNodes !== undefined && nodes === undefined,
+      hasDefaultEdges: defaultEdges !== undefined && edges === undefined,
+      minZoom,
+      maxZoom,
+      translateExtent,
+      nodeExtent,
+      nodeOrigin,
+      snapToGrid,
+      snapGrid,
+      nodesDraggable,
+      nodesConnectable,
+      nodesFocusable,
+      edgesFocusable,
+      edgesReconnectable: edgesReconnectable ?? Boolean(onReconnect),
+      elementsSelectable,
+      selectNodesOnDrag,
+      elevateNodesOnSelect,
+      elevateEdgesOnSelect,
+      zIndexMode,
+      onlyRenderVisibleElements,
+      autoPanOnConnect,
+      autoPanOnNodeDrag,
+      autoPanOnSelection,
+      autoPanOnNodeFocus,
+      autoPanSpeed,
+      clickDistance,
+      nodeDragThreshold,
+      paneDragThreshold,
+      connectionRadius,
+      connectionDragThreshold,
+      connectionMode,
+      connectionLineType,
+      connectionLineComponent,
+      connectOnClick,
+      reconnectRadius,
+      panOnDrag,
+      panOnScroll,
+      panOnScrollMode,
+      panOnScrollSpeed,
+      preventScrolling,
+      zoomOnScroll,
+      zoomOnPinch,
+      zoomOnDoubleClick,
+      selectionOnDrag,
+      selectionMode,
+      disableKeyboardA11y,
+      debug,
+      noDragClassName,
+      noWheelClassName,
+      noPanClassName,
       ariaLabelConfig: mergedAriaLabelConfig,
-      fitViewOnInit: props.fitView ?? false,
-      fitViewOptions: props.fitViewOptions,
-      onNodesChange: props.onNodesChange ?? null,
-      onEdgesChange: props.onEdgesChange ?? null,
-      onConnect: props.onConnect,
-      onConnectStart: props.onConnectStart,
-      onConnectEnd: props.onConnectEnd,
-      onClickConnectStart: props.onClickConnectStart,
-      onClickConnectEnd: props.onClickConnectEnd,
-      onReconnect: props.onReconnect,
-      onReconnectStart: props.onReconnectStart,
-      onReconnectEnd: props.onReconnectEnd,
-      onNodesDelete: props.onNodesDelete,
-      onEdgesDelete: props.onEdgesDelete,
-      onDelete: props.onDelete,
-      onBeforeDelete: props.onBeforeDelete,
-      onNodeClick: props.onNodeClick,
-      onNodeDoubleClick: props.onNodeDoubleClick,
-      onNodeMouseEnter: props.onNodeMouseEnter,
-      onNodeMouseLeave: props.onNodeMouseLeave,
-      onNodeContextMenu: props.onNodeContextMenu,
-      onNodeDragStart: props.onNodeDragStart,
-      onNodeDrag: props.onNodeDrag,
-      onNodeDragStop: props.onNodeDragStop,
-      onSelectionDragStart: props.onSelectionDragStart,
-      onSelectionDrag: props.onSelectionDrag,
-      onSelectionDragStop: props.onSelectionDragStop,
-      onEdgeClick: props.onEdgeClick,
-      onEdgeDoubleClick: props.onEdgeDoubleClick,
-      onEdgeMouseEnter: props.onEdgeMouseEnter,
-      onEdgeMouseLeave: props.onEdgeMouseLeave,
-      onEdgeContextMenu: props.onEdgeContextMenu,
-      onMoveStart: props.onMoveStart,
-      onMove: props.onMove,
-      onMoveEnd: props.onMoveEnd,
-      onViewportChange: props.onViewportChange,
-      onError: props.onError,
-      isValidConnection: props.isValidConnection,
+      fitViewOnInit: fitView,
+      fitViewOptions,
+      onNodesChange: onNodesChange ?? null,
+      onEdgesChange: onEdgesChange ?? null,
+      onConnect,
+      onConnectStart,
+      onConnectEnd,
+      onClickConnectStart,
+      onClickConnectEnd,
+      onReconnect,
+      onReconnectStart,
+      onReconnectEnd,
+      onNodesDelete,
+      onEdgesDelete,
+      onDelete,
+      onBeforeDelete,
+      onNodeClick,
+      onNodeDoubleClick,
+      onNodeMouseEnter,
+      onNodeMouseMove,
+      onNodeMouseLeave,
+      onNodeContextMenu,
+      onNodeDragStart,
+      onNodeDrag,
+      onNodeDragStop,
+      onSelectionDragStart,
+      onSelectionDrag,
+      onSelectionDragStop,
+      onSelectionChange,
+      onEdgeClick,
+      onEdgeDoubleClick,
+      onEdgeMouseEnter,
+      onEdgeMouseMove,
+      onEdgeMouseLeave,
+      onEdgeContextMenu,
+      onMoveStart,
+      onMove,
+      onMoveEnd,
+      onViewportChange,
+      onError,
+      isValidConnection,
     });
     store.syncEngineOptions();
   });
 
   // Sync controlled/default nodes & edges into Rust engine
-  useEffect(() => {
-    if (props.nodes !== undefined) {
-      store.setNodes(props.nodes);
-    } else if (props.defaultNodes !== undefined && store.nodesStore.getState().version === 0) {
-      store.setNodes(props.defaultNodes);
+  useIsomorphicLayoutEffect(() => {
+    if (nodes !== undefined) {
+      store.setNodes(nodes);
+    } else if (defaultNodes !== undefined && store.nodesStore.getState().version === 0) {
+      store.setNodes(defaultNodes);
     }
-  }, [props.nodes, props.defaultNodes, store]);
+  }, [nodes, defaultNodes, store]);
 
-  useEffect(() => {
-    if (props.edges !== undefined) {
-      store.setEdges(props.edges);
-    } else if (props.defaultEdges !== undefined && store.edgesStore.getState().version === 0) {
-      store.setEdges(props.defaultEdges);
+  useIsomorphicLayoutEffect(() => {
+    if (edges !== undefined) {
+      store.setEdges(edges);
+    } else if (defaultEdges !== undefined && store.edgesStore.getState().version === 0) {
+      store.setEdges(defaultEdges);
     }
-  }, [props.edges, props.defaultEdges, store]);
+  }, [edges, defaultEdges, store]);
 
   // Mount DOM refs and zero-D3 WasmPanZoom controller
   useEffect(() => {
@@ -396,33 +548,17 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
       return;
     }
     const pz = new WasmPanZoom(pane, store.engine);
-    if (props.defaultViewport) {
-      const vp = store.engine.setViewport(props.defaultViewport) as { x: number; y: number; zoom: number };
+    if (defaultViewport) {
+      const vp = store.engine.setViewport(defaultViewport) as {
+        x: number;
+        y: number;
+        zoom: number;
+      };
       store.setViewportState(vp);
     }
     store.optionsStore.setState({ domNode: root, paneNode: pane, panZoom: pz });
+    store.flushQueuedFitView(store.nodesStore.getState().nodesInitialized);
 
-    if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver((entries) => {
-        const entry = entries[0];
-        if (entry?.contentRect) {
-          store.viewportStore.setState({
-            width: entry.contentRect.width,
-            height: entry.contentRect.height,
-          });
-          store.engine.setViewportSize(entry.contentRect.width, entry.contentRect.height);
-          if (store.optionsStore.getState().onlyRenderVisibleElements) {
-            store.refreshVisibility();
-          }
-        }
-      });
-      ro.observe(pane);
-      return () => {
-        ro.disconnect();
-        pz.destroy();
-        store.optionsStore.setState({ panZoom: null });
-      };
-    }
     return () => {
       pz.destroy();
       store.optionsStore.setState({ panZoom: null });
@@ -436,61 +572,61 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
       return;
     }
     pz.update({
-      noWheelClassName: props.noWheelClassName ?? 'nowheel',
-      noPanClassName: props.noPanClassName ?? 'nopan',
+      noWheelClassName,
+      noPanClassName,
       userSelectionActive: userSelectionActive || selectionActive,
-      panOnScroll: props.panOnScroll ?? false,
-      panOnDrag: panKeyPressed ? true : selectionActive ? false : (props.panOnDrag ?? true),
-      panOnScrollMode: props.panOnScrollMode ?? PanOnScrollMode.Free,
-      panOnScrollSpeed: props.panOnScrollSpeed ?? 0.5,
-      preventScrolling: props.preventScrolling ?? true,
-      zoomOnPinch: props.zoomOnPinch ?? true,
-      zoomOnScroll: props.zoomOnScroll ?? true,
-      zoomOnDoubleClick: props.zoomOnDoubleClick ?? true,
+      panOnScroll,
+      panOnDrag: panKeyPressed ? true : selectionActive ? false : panOnDrag,
+      panOnScrollMode,
+      panOnScrollSpeed,
+      preventScrolling,
+      zoomOnPinch,
+      zoomOnScroll,
+      zoomOnDoubleClick,
       panActivationKeyPressed: panKeyPressed,
       zoomActivationKeyPressed: zoomKeyPressed,
       connectionInProgress,
-      paneDragThreshold: props.paneDragThreshold ?? 0,
+      paneDragThreshold,
       lib: 'wasm',
       onViewportChange: (vp) => store.setViewportState(vp),
       onDraggingChange: (dragging) => store.viewportStore.setState({ paneDragging: dragging }),
-      onPanZoomStart: (e, vp) => store.optionsStore.getState().onMoveStart?.(e, vp),
+      onPanZoomStart: (e, vp) => {
+        const opts = store.optionsStore.getState();
+        opts.onMoveStart?.(e, vp);
+        opts.onViewportChangeStart?.(vp);
+      },
       onPanZoom: (e, vp) => store.optionsStore.getState().onMove?.(e, vp),
-      onPanZoomEnd: (e, vp) => store.optionsStore.getState().onMoveEnd?.(e, vp),
-      onPaneContextMenu: (e) => props.onPaneContextMenu?.(e),
+      onPanZoomEnd: (e, vp) => {
+        const opts = store.optionsStore.getState();
+        opts.onMoveEnd?.(e, vp);
+        opts.onViewportChangeEnd?.(vp);
+      },
+      onPaneContextMenu: (e) => {
+        if (debug) {
+          console.debug('[WasmFlow] pane context menu', e);
+        }
+        onPaneContextMenu?.(e);
+      },
     });
   });
 
-  // Sync controlled viewport prop
-  useEffect(() => {
-    if (props.viewport) {
-      const vp = store.engine.setViewport(props.viewport) as { x: number; y: number; zoom: number };
-      store.viewportStore.setState({ viewport: vp, transform: [vp.x, vp.y, vp.zoom] });
-    }
-  }, [props.viewport?.x, props.viewport?.y, props.viewport?.zoom, store]);
-
-  // Fire onInit once panZoom is ready
-  useEffect(() => {
-    if (!initCalledRef.current && instance.viewportInitialized && props.onInit) {
-      initCalledRef.current = true;
-      props.onInit(instance);
-    }
-  }, [instance, props.onInit]);
-
   // Box selection handlers
   const onPanePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch' && panOnDrag !== false && !selPressed) {
+      return;
+    }
     if (!selectionActive || e.button !== 0 || e.target !== paneRef.current) {
       return;
     }
     const rect = paneRef.current.getBoundingClientRect();
     const startX = e.clientX - rect.left;
     const startY = e.clientY - rect.top;
-    selectionStartRef.current = { startX, startY, rect };
+    selectionStartRef.current = { startX, startY, rect, started: false };
     store.selectionStore.setState({
-      userSelectionActive: true,
+      userSelectionActive: false,
       userSelectionRect: { x: startX, y: startY, width: 0, height: 0, startX, startY },
     });
-    e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
   };
 
   const onPanePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -500,6 +636,15 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
     }
     const x = e.clientX - start.rect.left;
     const y = e.clientY - start.rect.top;
+    if (!start.started) {
+      const required = selPressed ? 0 : paneDragThreshold;
+      if (Math.hypot(x - start.startX, y - start.startY) <= required) {
+        return;
+      }
+      start.started = true;
+      onSelectionStart?.(e);
+    }
+
     const selRect: SelectionRect = {
       x: Math.min(start.startX, x),
       y: Math.min(start.startY, y),
@@ -508,24 +653,25 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
       startX: start.startX,
       startY: start.startY,
     };
-    store.selectionStore.setState({ userSelectionRect: selRect });
+    store.selectionStore.setState({ userSelectionActive: true, userSelectionRect: selRect });
 
     const query: Rect = { x: selRect.x, y: selRect.y, width: selRect.width, height: selRect.height };
     const ids = store.engine.getNodesInside(
       query,
-      selectionMode === SelectionMode.Partial,
+      storeSelectionMode === SelectionMode.Partial,
       true,
     ) as string[];
     store.addSelectedNodes(ids);
   };
 
   const onPanePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!selectionStartRef.current) {
+    const start = selectionStartRef.current;
+    if (!start) {
       return;
     }
     selectionStartRef.current = null;
     try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
     } catch {
       // ignore if capture was already released
     }
@@ -533,26 +679,61 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
       userSelectionActive: false,
       userSelectionRect: null,
     });
+    if (start.started) {
+      onSelectionEnd?.(e);
+    }
   };
 
-  const onPaneClick = (e: ReactMouseEvent<HTMLDivElement>) => {
+  const handlePaneClick = (e: ReactMouseEvent<HTMLDivElement>) => {
     if (e.target === paneRef.current) {
       store.unselectNodesAndEdges();
-      store.connectionStore.setState({ clickStartHandle: null });
-      props.onPaneClick?.(e);
+      store.updateConnectionClickStart(null);
+      onPaneClick?.(e);
     }
   };
 
-  const onPaneContextMenu = (e: ReactMouseEvent<HTMLDivElement>) => {
+  const handlePaneContextMenu = (e: ReactMouseEvent<HTMLDivElement>) => {
     if (e.target === paneRef.current) {
-      props.onPaneContextMenu?.(e);
+      if (Array.isArray(panOnDrag) && panOnDrag.includes(2)) {
+        e.preventDefault();
+        return;
+      }
+      onPaneContextMenu?.(e);
     }
   };
+
+  const handlePaneWheel = onPaneScroll
+    ? (e: ReactWheelEvent<HTMLDivElement>) => {
+        if (e.target === paneRef.current) {
+          onPaneScroll(e);
+        }
+      }
+    : undefined;
+
+  const handlePaneMouseEnter = onPaneMouseEnter
+    ? (e: ReactMouseEvent<HTMLDivElement>) => {
+        onPaneMouseEnter(e);
+      }
+    : undefined;
+
+  const handlePaneMouseMove = onPaneMouseMove
+    ? (e: ReactMouseEvent<HTMLDivElement>) => {
+        if (e.target === paneRef.current) {
+          onPaneMouseMove(e);
+        }
+      }
+    : undefined;
+
+  const handlePaneMouseLeave = onPaneMouseLeave
+    ? (e: ReactMouseEvent<HTMLDivElement>) => {
+        onPaneMouseLeave(e);
+      }
+    : undefined;
 
   const paneClasses = [
     'wasm-flow__pane',
     'wasm-flow__container',
-    panOnDrag ? 'draggable' : '',
+    panOnDragLeft ? 'draggable' : '',
     paneDragging ? 'dragging' : '',
     selectionActive || userSelectionActive ? 'selection' : '',
   ]
@@ -561,48 +742,66 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
 
   return (
     <div
+      {...rest}
       ref={rootRef}
-      id={props.id}
-      className={['wasm-flow', resolvedColor, props.className].filter(Boolean).join(' ')}
+      id={id}
+      className={['wasm-flow', resolvedColor, className].filter(Boolean).join(' ')}
       style={{
-        width: '100%',
-        height: '100%',
+        width: width ?? '100%',
+        height: height ?? '100%',
         overflow: 'hidden',
         position: 'relative',
         zIndex: 0,
-        ...props.style,
+        ...style,
       }}
-      data-testid="wf__wrapper"
+      data-testid={
+        (rest as Record<string, unknown>)['data-testid'] ?? 'wf__wrapper'
+      }
     >
-      <div className="wasm-flow__renderer wasm-flow__container">
-        <div
-          ref={paneRef}
-          className={paneClasses}
-          onPointerDown={onPanePointerDown}
-          onPointerMove={onPanePointerMove}
-          onPointerUp={onPanePointerUp}
-          onClick={onPaneClick}
-          onContextMenu={onPaneContextMenu}
-        >
+      <HandleConfigProvider>
+        <div className="wasm-flow__renderer wasm-flow__container">
           <div
-            className="wasm-flow__viewport wasm-flow__container"
-            style={{
-              transform: `translate(${transform[0]}px, ${transform[1]}px) scale(${transform[2]})`,
-            }}
+            ref={paneRef}
+            className={paneClasses}
+            onPointerDown={onPanePointerDown}
+            onPointerMove={onPanePointerMove}
+            onPointerUp={onPanePointerUp}
+            onPointerCancel={onPanePointerUp}
+            onClick={handlePaneClick}
+            onContextMenu={handlePaneContextMenu}
+            onWheelCapture={handlePaneWheel}
+            onMouseEnter={handlePaneMouseEnter}
+            onMouseMove={handlePaneMouseMove}
+            onMouseLeave={handlePaneMouseLeave}
           >
-            <EdgeRenderer />
-            <ConnectionLine style={props.connectionLineStyle} />
-            <div className="wasm-flow__edgelabel-renderer" />
-            <NodeRenderer />
-            <div className="wasm-flow__viewport-portal" />
+            <div
+              className="wasm-flow__viewport wasm-flow__container"
+              style={{
+                transform: `translate(${transform[0]}px, ${transform[1]}px) scale(${transform[2]})`,
+              }}
+            >
+              <EdgeRenderer onlyRenderVisibleElements={onlyRenderVisibleElements} />
+              <ConnectionLine
+                style={connectionLineStyle}
+                containerStyle={connectionLineContainerStyle ?? connectionLineWrapperStyles}
+              />
+              <div className="wasm-flow__edgelabel-renderer" />
+              <NodeRenderer onlyRenderVisibleElements={onlyRenderVisibleElements} />
+              <div className="wasm-flow__viewport-portal" />
+            </div>
+            <NodesSelection
+              onSelectionContextMenu={
+                onSelectionContextMenu as ((event: ReactMouseEvent, nodes: Node[]) => void) | undefined
+              }
+            />
+            <UserSelection />
           </div>
-          <NodesSelection />
-          <UserSelection />
         </div>
-      </div>
-      {props.children}
-      <Attribution proOptions={props.proOptions} position={props.attributionPosition} />
-      <A11yDescriptions />
+        {children}
+        <Attribution proOptions={proOptions} position={attributionPosition} />
+        <A11yDescriptions />
+        <SelectionListener<NodeType, EdgeType> onSelectionChange={onSelectionChange} />
+      </HandleConfigProvider>
     </div>
   );
 }
@@ -644,7 +843,9 @@ export function WasmFlow<NodeType extends Node = Node, EdgeType extends Edge = E
 
   return (
     <StoreContext.Provider value={ownedStoreRef.current}>
-      <GraphView {...props} />
+      <BatchProvider<NodeType, EdgeType>>
+        <GraphView {...props} />
+      </BatchProvider>
     </StoreContext.Provider>
   );
 }

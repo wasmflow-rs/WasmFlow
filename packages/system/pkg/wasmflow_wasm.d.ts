@@ -64,6 +64,10 @@ export class WasmFlowEngine {
      */
     endResize(): any;
     /**
+     * Snaps the active viewport transition to its constrained target and clears it.
+     */
+    finishViewportTransition(): any;
+    /**
      * Projects flow-space coordinates into pane-relative screen coordinates.
      */
     flowToScreenPosition(x: number, y: number): any;
@@ -152,6 +156,10 @@ export class WasmFlowEngine {
      */
     pinchStart(x1: number, y1: number, x2: number, y2: number): void;
     /**
+     * Samples the active viewport transition at an already-eased interpolation factor `t`.
+     */
+    sampleTransitionAt(t: number): any;
+    /**
      * Projects pane-relative screen coordinates into flow space.
      */
     screenToFlowPosition(x: number, y: number, snap_to_grid?: boolean | null): any;
@@ -187,6 +195,10 @@ export class WasmFlowEngine {
      * Starts an animated viewport transition.
      */
     startViewportTransition(target: any, duration_ms: number, interpolate: any, now_ms: number): any;
+    /**
+     * Silently syncs the camera viewport from controlled props without emitting move callbacks.
+     */
+    syncViewport(viewport: any): boolean;
     /**
      * Advances the active viewport transition.
      */
@@ -241,14 +253,34 @@ export function applyEdgeChanges(changes: any, edges: any): any;
 export function applyNodeChanges(changes: any, nodes: any): any;
 
 /**
+ * Converts a `Box2D` into a `Rect`.
+ */
+export function boxToRect(b: any): any;
+
+/**
  * Computes auto-pan delta `[dx, dy]`.
  */
 export function calcAutoPan(pos: any, bounds: any, speed?: number | null, distance?: number | null): any;
 
 /**
+ * Clamps a position inside `extent`, accounting for optional `dimensions`.
+ */
+export function clampPosition(position: any, extent: any, dimensions: any): any;
+
+/**
+ * Clamps a child node's absolute position inside its parent node's bounds.
+ */
+export function clampPositionToParent(child_position: any, child_dimensions: any, parent: any): any;
+
+/**
  * Creates deduplicated sorted marker definitions for an edge list.
  */
 export function createMarkerIds(edges: any, flow_id: string | null | undefined, default_color: string | null | undefined, default_marker_start: any, default_marker_end: any): any;
+
+/**
+ * Evaluates a child node's absolute position relative to its parent in `node_lookup`.
+ */
+export function evaluateAbsolutePosition(position: any, dimensions: any, parent_id: string, node_lookup: any, node_origin: any): any;
 
 /**
  * Computes the midpoint of a cubic bezier edge.
@@ -261,9 +293,29 @@ export function getBezierEdgeCenter(source_x: number, source_y: number, target_x
 export function getBezierPath(source_x: number, source_y: number, source_position: any, target_x: number, target_y: number, target_position: any, curvature?: number | null): any;
 
 /**
+ * Returns the bounding box enclosing both boxes.
+ */
+export function getBoundsOfBoxes(box1: any, box2: any): any;
+
+/**
+ * Returns the union rectangle enclosing both rectangles.
+ */
+export function getBoundsOfRects(rect1: any, rect2: any): any;
+
+/**
  * Returns edges connected to any node ID in `node_ids`.
  */
 export function getConnectedEdges(node_ids: any, edges: any): any;
+
+/**
+ * Returns the lookup key under which connections for a node/handle are stored.
+ */
+export function getConnectionLookupKey(node_id: string, handle_type: any, handle_id?: string | null): string;
+
+/**
+ * Returns `"valid"`, `"invalid"`, or `null` for an optional connection validity flag.
+ */
+export function getConnectionStatus(is_valid?: boolean | null): any;
 
 /**
  * Computes resized node geometry respecting bounds, extents, and aspect ratio.
@@ -306,6 +358,16 @@ export function getIncomers(node_id: string, nodes: any, edges: any): any;
 export function getMarkerId(marker: any, flow_id?: string | null): string;
 
 /**
+ * Returns the resolved dimensions of a node.
+ */
+export function getNodeDimensions(node: any): any;
+
+/**
+ * Returns a node's top-left position adjusted for its anchor origin.
+ */
+export function getNodePositionWithOrigin(node: any, node_origin: any): any;
+
+/**
  * Computes CSS transform string for a `NodeToolbar`.
  */
 export function getNodeToolbarTransform(node_rect: any, viewport: any, position: any, offset: number, align: any): string;
@@ -319,6 +381,16 @@ export function getNodesBounds(nodes: any, node_origin: any): any;
  * Returns outgoer nodes for `node_id`.
  */
 export function getOutgoers(node_id: string, nodes: any, edges: any): any;
+
+/**
+ * Computes the ceiled overlapping area between two `Rect`s.
+ */
+export function getOverlappingArea(rect_a: any, rect_b: any): number;
+
+/**
+ * Computes the ceiled overlapping area between two axis-aligned rectangles.
+ */
+export function getRectsOverlappingArea(a_x: number, a_y: number, a_w: number, a_h: number, b_x: number, b_y: number, b_w: number, b_h: number): number;
 
 /**
  * Computes a simplified cubic bezier SVG path.
@@ -346,9 +418,34 @@ export function getStraightPath(source_x: number, source_y: number, target_x: nu
 export function getViewportForBounds(bounds: any, width: number, height: number, min_zoom: number, max_zoom: number, padding: any): any;
 
 /**
+ * Computes parent expansion position/dimension changes and compensating child shifts.
+ */
+export function handleExpandParent(children: any, nodes: any, parents: any, node_origin: any): any;
+
+/**
  * Installs a readable panic hook in the browser console when the WASM module initializes.
  */
 export function init_panic_hook(): void;
+
+/**
+ * Returns `true` when `overlapping_area` covers the full non-zero area of `rect`.
+ */
+export function isRectFullyOverlapped(overlapping_area: number, rect: any): boolean;
+
+/**
+ * Returns `true` if a node has both width and height defined.
+ */
+export function nodeHasDimensions(node: any): boolean;
+
+/**
+ * Converts a `Node` into a `Box2D`.
+ */
+export function nodeToBox(node: any, node_origin: any): any;
+
+/**
+ * Converts a `Node` into a `Rect`.
+ */
+export function nodeToRect(node: any, node_origin: any): any;
 
 /**
  * Converts screen coordinates to flow coordinates.
@@ -356,9 +453,14 @@ export function init_panic_hook(): void;
 export function pointToRendererPoint(point: any, transform: any, snap_to_grid: boolean | null | undefined, snap_grid: any): any;
 
 /**
- * Reconnects an existing edge to a new connection.
+ * Reconnects an existing edge to a new connection, with optional custom ID override.
  */
-export function reconnectEdge(old_edge: any, new_connection: any, edges: any, should_replace_id?: boolean | null): any;
+export function reconnectEdge(old_edge: any, new_connection: any, edges: any, should_replace_id?: boolean | null, custom_edge_id?: string | null): any;
+
+/**
+ * Converts a `Rect` into a `Box2D`.
+ */
+export function rectToBox(rect: any): any;
 
 /**
  * Converts flow coordinates to screen coordinates.
@@ -378,11 +480,19 @@ export interface InitOutput {
     readonly addEdge: (a: any, b: any) => [number, number, number];
     readonly applyEdgeChanges: (a: any, b: any) => [number, number, number];
     readonly applyNodeChanges: (a: any, b: any) => [number, number, number];
+    readonly boxToRect: (a: any) => [number, number, number];
     readonly calcAutoPan: (a: any, b: any, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly clampPosition: (a: any, b: any, c: any) => [number, number, number];
+    readonly clampPositionToParent: (a: any, b: any, c: any) => [number, number, number];
     readonly createMarkerIds: (a: any, b: number, c: number, d: number, e: number, f: any, g: any) => [number, number, number];
+    readonly evaluateAbsolutePosition: (a: any, b: any, c: number, d: number, e: any, f: any) => [number, number, number];
     readonly getBezierEdgeCenter: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
     readonly getBezierPath: (a: number, b: number, c: any, d: number, e: number, f: any, g: number, h: number) => [number, number, number];
+    readonly getBoundsOfBoxes: (a: any, b: any) => [number, number, number];
+    readonly getBoundsOfRects: (a: any, b: any) => [number, number, number];
     readonly getConnectedEdges: (a: any, b: any) => [number, number, number];
+    readonly getConnectionLookupKey: (a: number, b: number, c: any, d: number, e: number) => [number, number, number, number];
+    readonly getConnectionStatus: (a: number) => [number, number, number];
     readonly getDimensionsAfterResize: (a: any, b: any, c: any, d: any, e: number, f: any, g: any, h: any) => [number, number, number];
     readonly getEdgeCenter: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly getEdgeId: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
@@ -391,17 +501,27 @@ export interface InitOutput {
     readonly getElevatedEdgeZIndex: (a: any, b: any, c: number, d: number, e: number, f: any) => [number, number, number];
     readonly getIncomers: (a: number, b: number, c: any, d: any) => [number, number, number];
     readonly getMarkerId: (a: any, b: number, c: number) => [number, number, number, number];
+    readonly getNodeDimensions: (a: any) => [number, number, number];
+    readonly getNodePositionWithOrigin: (a: any, b: any) => [number, number, number];
     readonly getNodeToolbarTransform: (a: any, b: any, c: any, d: number, e: any) => [number, number, number, number];
     readonly getNodesBounds: (a: any, b: any) => [number, number, number];
     readonly getOutgoers: (a: number, b: number, c: any, d: any) => [number, number, number];
+    readonly getOverlappingArea: (a: any, b: any) => [number, number, number];
+    readonly getRectsOverlappingArea: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => number;
     readonly getSimpleBezierPath: (a: number, b: number, c: any, d: number, e: number, f: any) => [number, number, number];
     readonly getSmoothStepPath: (a: number, b: number, c: any, d: number, e: number, f: any, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number) => [number, number, number];
     readonly getStepPath: (a: number, b: number, c: any, d: number, e: number, f: any, g: number, h: number) => [number, number, number];
     readonly getStraightPath: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly getViewportForBounds: (a: any, b: number, c: number, d: number, e: number, f: any) => [number, number, number];
+    readonly handleExpandParent: (a: any, b: any, c: any, d: any) => [number, number, number];
     readonly init_panic_hook: () => void;
+    readonly isRectFullyOverlapped: (a: number, b: any) => [number, number, number];
+    readonly nodeHasDimensions: (a: any) => [number, number, number];
+    readonly nodeToBox: (a: any, b: any) => [number, number, number];
+    readonly nodeToRect: (a: any, b: any) => [number, number, number];
     readonly pointToRendererPoint: (a: any, b: any, c: number, d: any) => [number, number, number];
-    readonly reconnectEdge: (a: any, b: any, c: any, d: number) => [number, number, number];
+    readonly reconnectEdge: (a: any, b: any, c: any, d: number, e: number, f: number) => [number, number, number];
+    readonly rectToBox: (a: any) => [number, number, number];
     readonly rendererPointToPoint: (a: any, b: any) => [number, number, number];
     readonly snapPosition: (a: any, b: any) => [number, number, number];
     readonly wasmflowengine_cancelConnection: (a: number) => void;
@@ -418,6 +538,7 @@ export interface InitOutput {
     readonly wasmflowengine_endConnection: (a: number) => [number, number, number];
     readonly wasmflowengine_endDrag: (a: number) => [number, number, number];
     readonly wasmflowengine_endResize: (a: number) => [number, number, number];
+    readonly wasmflowengine_finishViewportTransition: (a: number) => [number, number, number];
     readonly wasmflowengine_flowToScreenPosition: (a: number, b: number, c: number) => [number, number, number];
     readonly wasmflowengine_getClosestHandle: (a: number, b: number, c: number, d: number, e: number, f: any, g: number, h: number, i: number, j: number) => [number, number, number];
     readonly wasmflowengine_getEdgeGeometries: (a: number, b: number) => [number, number, number];
@@ -440,6 +561,7 @@ export interface InitOutput {
     readonly wasmflowengine_pinchEnd: (a: number) => void;
     readonly wasmflowengine_pinchMove: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly wasmflowengine_pinchStart: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly wasmflowengine_sampleTransitionAt: (a: number, b: number) => [number, number, number];
     readonly wasmflowengine_screenToFlowPosition: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly wasmflowengine_setEdges: (a: number, b: any) => [number, number];
     readonly wasmflowengine_setNodes: (a: number, b: any) => [number, number, number];
@@ -449,6 +571,7 @@ export interface InitOutput {
     readonly wasmflowengine_startDrag: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
     readonly wasmflowengine_startResize: (a: number, b: number, c: number, d: any, e: number, f: number, g: any, h: number, i: any) => [number, number, number];
     readonly wasmflowengine_startViewportTransition: (a: number, b: any, c: number, d: any, e: number) => [number, number, number];
+    readonly wasmflowengine_syncViewport: (a: number, b: any) => [number, number, number];
     readonly wasmflowengine_tickViewportTransition: (a: number, b: number) => [number, number, number];
     readonly wasmflowengine_updateConnection: (a: number, b: number, c: number, d: any, e: number, f: number) => [number, number, number];
     readonly wasmflowengine_updateDrag: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];

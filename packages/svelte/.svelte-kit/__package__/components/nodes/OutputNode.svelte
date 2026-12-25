@@ -1,0 +1,14 @@
+<script lang="ts">
+  import { Position } from '@wasmflow/system';
+  import Handle from '../Handle/Handle.svelte';
+  import type { NodeProps } from '../../types/index.js';
+
+  let {
+    data,
+    isConnectable = true,
+    targetPosition = Position.Top,
+  }: NodeProps = $props();
+</script>
+
+<Handle type="target" position={targetPosition} {isConnectable} />
+{data?.label ?? ''}

@@ -1,20 +1,28 @@
 import {
   memo,
-  type CSSProperties,
+  type ForwardedRef,
+  type HTMLAttributes,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type TouchEvent as ReactTouchEvent,
 } from 'react';
 import {
+  ConnectionMode,
+  errorMessages,
   isClickAfterConnectionDrag,
+  Position,
   startHandleConnection,
   type Connection,
   type HandleType,
-  type Position,
 } from '@wasmflow/system';
 import { useNodeId, useStoreApi } from '../contexts';
-import { useConnectionStore, useOptionsStore } from '../hooks';
+import { useHandleConfig } from '../contexts/HandleConfigContext';
+import { useConnectionStateForHandle, useOptionsStore } from '../hooks';
+import { addEdge } from '../utils/edges';
+import { fixedForwardRef } from '../utils/general';
+import type { Edge } from '../types';
 
-export type HandleProps = {
+export type HandleProps = Omit<HTMLAttributes<HTMLDivElement>, 'id'> & {
   type: HandleType;
   position: Position;
   id?: string | null;
@@ -23,45 +31,92 @@ export type HandleProps = {
   isConnectableEnd?: boolean;
   isValidConnection?: (connection: Connection) => boolean;
   onConnect?: (connection: Connection) => void;
-  className?: string;
-  style?: CSSProperties;
-  children?: React.ReactNode;
 };
 
-function HandleComponent({
-  type,
-  position,
-  id = null,
-  isConnectable = true,
-  isConnectableStart = true,
-  isConnectableEnd = true,
-  isValidConnection,
-  onConnect,
-  className,
-  style,
-  children,
-}: HandleProps) {
+function HandleComponent(
+  {
+    type = 'source',
+    position = Position.Top,
+    id = null,
+    isConnectable = true,
+    isConnectableStart = true,
+    isConnectableEnd = true,
+    isValidConnection,
+    onConnect,
+    className,
+    style,
+    onMouseDown,
+    onTouchStart,
+    onPointerDown: onPointerDownProp,
+    onClick: onClickProp,
+    children,
+    ...rest
+  }: HandleProps,
+  ref: ForwardedRef<HTMLDivElement>,
+) {
+  const handleId = id ?? null;
   const nodeId = useNodeId();
   const store = useStoreApi();
-  const rfId = useOptionsStore((s) => s.rfId);
+  const { connectOnClick, noPanClassName, rfId, connectionMode } = useHandleConfig();
   const ariaLabel = useOptionsStore((s) => s.ariaLabelConfig['handle.ariaLabel']);
-  const connection = useConnectionStore((s) => s.connection);
-  const clickStartHandle = useConnectionStore((s) => s.clickStartHandle);
+
+  if (!nodeId) {
+    store.optionsStore.getState().onError?.('010', errorMessages.error010());
+  }
+
+  const { connection, clickStartHandle } = useConnectionStateForHandle({
+    nodeId: nodeId ?? '',
+    type,
+    id: handleId,
+  });
 
   const isTarget = type === 'target';
   const connectingFrom =
     connection.inProgress &&
     connection.fromHandle.nodeId === nodeId &&
     connection.fromHandle.type === type &&
-    (connection.fromHandle.id ?? null) === (id ?? null);
+    (connection.fromHandle.id ?? null) === handleId;
   const connectingTo =
     connection.inProgress &&
     connection.toHandle?.nodeId === nodeId &&
     connection.toHandle?.type === type &&
-    (connection.toHandle?.id ?? null) === (id ?? null);
+    (connection.toHandle?.id ?? null) === handleId;
+  const clickConnecting =
+    clickStartHandle !== null &&
+    clickStartHandle.nodeId === nodeId &&
+    clickStartHandle.type === type &&
+    clickStartHandle.id === handleId;
+  const isPossibleEndHandle =
+    !connection.inProgress ||
+    (connectionMode === ConnectionMode.Strict
+      ? connection.fromHandle.type !== type
+      : nodeId !== connection.fromHandle.nodeId || handleId !== connection.fromHandle.id);
+
+  const onConnectExtended = (params: Connection) => {
+    const opts = store.optionsStore.getState();
+    const edgeParams = {
+      ...opts.defaultEdgeOptions,
+      ...params,
+    };
+    if (opts.hasDefaultEdges) {
+      const edges = store.edgesStore.getState().edges;
+      opts.setEdges(
+        addEdge(edgeParams as Edge, edges, { onError: opts.onError }) as Edge[],
+      );
+    }
+    opts.onConnect?.(edgeParams);
+    onConnect?.(edgeParams);
+  };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!nodeId || event.button !== 0 || !isConnectable || !isConnectableStart) {
+    onPointerDownProp?.(event);
+    const isTouchOrPen = event.pointerType === 'touch' || event.pointerType === 'pen';
+    if (
+      !nodeId ||
+      (!isTouchOrPen && event.button !== 0) ||
+      !isConnectable ||
+      !isConnectableStart
+    ) {
       return;
     }
     const opts = store.optionsStore.getState();
@@ -71,7 +126,7 @@ function HandleComponent({
       engine: store.engine,
       event: event.nativeEvent,
       nodeId,
-      handleId: id ?? null,
+      handleId,
       handleType: type,
       domNode: opts.domNode,
       flowId: opts.rfId,
@@ -87,21 +142,57 @@ function HandleComponent({
       updateConnection: store.updateConnection,
       cancelConnection: store.cancelConnection,
       onConnectStart: opts.onConnectStart,
-      onConnect: (conn) => {
-        onConnect?.(conn);
-        opts.onConnect?.(conn);
-      },
+      onConnect: onConnectExtended,
       onConnectEnd: opts.onConnectEnd,
       handleDomNode: event.currentTarget,
     });
   };
 
+  const handleTouchStart = (event: ReactTouchEvent<HTMLDivElement>) => {
+    onTouchStart?.(event);
+    if (!nodeId || !isConnectable || !isConnectableStart || event.touches.length !== 1) {
+      return;
+    }
+    const opts = store.optionsStore.getState();
+    event.stopPropagation();
+
+    startHandleConnection({
+      engine: store.engine,
+      event: event.nativeEvent,
+      nodeId,
+      handleId,
+      handleType: type,
+      domNode: opts.domNode,
+      flowId: opts.rfId,
+      lib: 'wasm',
+      connectionRadius: opts.connectionRadius,
+      dragThreshold: opts.connectionDragThreshold,
+      autoPanOnConnect: opts.autoPanOnConnect,
+      autoPanSpeed: opts.autoPanSpeed,
+      panBy: (delta) => opts.panZoom?.panBy(delta.x, delta.y) ?? false,
+      isValidConnection: (conn) =>
+        (isValidConnection ? isValidConnection(conn) : true) &&
+        (opts.isValidConnection ? opts.isValidConnection(conn) : true),
+      updateConnection: store.updateConnection,
+      cancelConnection: store.cancelConnection,
+      onConnectStart: opts.onConnectStart,
+      onConnect: onConnectExtended,
+      onConnectEnd: opts.onConnectEnd,
+      handleDomNode: event.currentTarget,
+    });
+  };
+
+  const handleMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
+    onMouseDown?.(event);
+  };
+
   const onClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    onClickProp?.(event);
     if (!nodeId || !isConnectable || isClickAfterConnectionDrag(event.currentTarget)) {
       return;
     }
     const opts = store.optionsStore.getState();
-    if (!opts.connectOnClick) {
+    if (!connectOnClick) {
       return;
     }
     event.stopPropagation();
@@ -110,15 +201,21 @@ function HandleComponent({
       if (!isConnectableStart) {
         return;
       }
-      store.connectionStore.setState({
-        clickStartHandle: { nodeId, id: id ?? null, type },
+      store.updateConnectionClickStart({ nodeId, id: handleId, type });
+      opts.onClickConnectStart?.(event.nativeEvent, {
+        nodeId,
+        handleId,
+        handleType: type,
       });
-      opts.onClickConnectStart?.(event.nativeEvent, { nodeId, handleId: id ?? null, handleType: type });
       return;
     }
 
-    if (clickStartHandle.nodeId === nodeId && clickStartHandle.type === type && clickStartHandle.id === (id ?? null)) {
-      store.connectionStore.setState({ clickStartHandle: null });
+    if (
+      clickStartHandle.nodeId === nodeId &&
+      clickStartHandle.type === type &&
+      clickStartHandle.id === handleId
+    ) {
+      store.updateConnectionClickStart(null);
       return;
     }
 
@@ -126,22 +223,21 @@ function HandleComponent({
       const fromTarget = clickStartHandle.type === 'target';
       const conn: Connection = {
         source: fromTarget ? nodeId : clickStartHandle.nodeId,
-        sourceHandle: fromTarget ? (id ?? null) : clickStartHandle.id,
+        sourceHandle: fromTarget ? handleId : clickStartHandle.id,
         target: fromTarget ? clickStartHandle.nodeId : nodeId,
-        targetHandle: fromTarget ? clickStartHandle.id : (id ?? null),
+        targetHandle: fromTarget ? clickStartHandle.id : handleId,
       };
       const modeOk =
-        opts.connectionMode === 'loose' || clickStartHandle.type !== type;
+        opts.connectionMode === ConnectionMode.Loose || clickStartHandle.type !== type;
       const valid =
         modeOk &&
         (isValidConnection ? isValidConnection(conn) : true) &&
         (opts.isValidConnection ? opts.isValidConnection(conn) : true);
       if (valid) {
-        onConnect?.(conn);
-        opts.onConnect?.(conn);
+        onConnectExtended(conn);
       }
     }
-    store.connectionStore.setState({ clickStartHandle: null });
+    store.updateConnectionClickStart(null);
     opts.onClickConnectEnd?.(event.nativeEvent, {
       isValid: null,
       from: null,
@@ -160,12 +256,19 @@ function HandleComponent({
     'wasm-flow__handle',
     `wasm-flow__handle-${position}`,
     'nodrag',
-    'nopan',
+    noPanClassName,
     type,
     isConnectable ? 'connectable' : '',
     isConnectableStart ? 'connectablestart' : '',
     isConnectableEnd ? 'connectableend' : '',
-    isConnectable ? 'connectionindicator' : '',
+    isConnectable &&
+    isPossibleEndHandle &&
+    (connection.inProgress || clickStartHandle
+      ? isConnectableEnd || clickConnecting
+      : isConnectableStart)
+      ? 'connectionindicator'
+      : '',
+    clickConnecting ? 'clickconnecting' : '',
     connectingFrom ? 'connectingfrom' : '',
     connectingTo ? 'connectingto' : '',
     connectingTo && connection.isValid === true ? 'valid' : '',
@@ -177,20 +280,24 @@ function HandleComponent({
 
   return (
     <div
-      data-handleid={id ?? undefined}
+      {...rest}
+      ref={ref}
+      data-handleid={handleId ?? undefined}
       data-nodeid={nodeId ?? undefined}
       data-handlepos={position}
-      data-id={`${rfId}-${nodeId}-${id ?? null}-${type}`}
+      data-id={`${rfId}-${nodeId}-${handleId}-${type}`}
       className={classes}
       style={style}
       onPointerDown={onPointerDown}
-      onClick={onClick}
-      aria-label={ariaLabel}
-      data-testid={isTarget ? `target-handle-${id ?? 'default'}` : `source-handle-${id ?? 'default'}`}
+      onMouseDown={handleMouseDown}
+      onTouchStart={handleTouchStart}
+      onClick={connectOnClick ? onClick : onClickProp}
+      aria-label={rest['aria-label'] ?? ariaLabel}
+      data-testid={isTarget ? `target-handle-${handleId ?? 'default'}` : `source-handle-${handleId ?? 'default'}`}
     >
       {children}
     </div>
   );
 }
 
-export const Handle = memo(HandleComponent);
+export const Handle = memo(fixedForwardRef<HTMLDivElement, HandleProps>(HandleComponent));

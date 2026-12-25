@@ -1,0 +1,1 @@
+{"version":3,"file":"NodeResizeControl.svelte.d.ts","sourceRoot":"","sources":["../../../src/lib/plugins/NodeResizer/NodeResizeControl.svelte"],"names":[],"mappings":"AAWE,OAAO,KAAK,EAAE,kBAAkB,EAAE,MAAM,YAAY,CAAC;AA4FvD,QAAA,MAAM,iBAAiB,wDAAwC,CAAC;AAChE,KAAK,iBAAiB,GAAG,UAAU,CAAC,OAAO,iBAAiB,CAAC,CAAC;AAC9D,eAAe,iBAAiB,CAAC"}

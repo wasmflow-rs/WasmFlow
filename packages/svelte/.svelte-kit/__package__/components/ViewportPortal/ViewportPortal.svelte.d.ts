@@ -1,0 +1,5 @@
+import type { ViewportPortalProps } from './types.js';
+declare const ViewportPortal: import("svelte").Component<ViewportPortalProps, {}, "">;
+type ViewportPortal = ReturnType<typeof ViewportPortal>;
+export default ViewportPortal;
+//# sourceMappingURL=ViewportPortal.svelte.d.ts.map

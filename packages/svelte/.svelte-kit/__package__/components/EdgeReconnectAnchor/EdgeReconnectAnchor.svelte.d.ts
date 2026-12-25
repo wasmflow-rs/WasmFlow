@@ -1,0 +1,5 @@
+import type { EdgeReconnectAnchorProps } from './types.js';
+declare const EdgeReconnectAnchor: import("svelte").Component<EdgeReconnectAnchorProps, {}, "reconnecting">;
+type EdgeReconnectAnchor = ReturnType<typeof EdgeReconnectAnchor>;
+export default EdgeReconnectAnchor;
+//# sourceMappingURL=EdgeReconnectAnchor.svelte.d.ts.map

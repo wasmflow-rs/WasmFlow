@@ -145,11 +145,21 @@ fn normalize_handle(handle: Option<&str>) -> Option<&str> {
 ///
 /// Returns `(next_edges, optional_diagnostic)`.
 #[must_use]
-pub fn add_edge(mut edge: Edge, edges: &[Edge]) -> (Vec<Edge>, Option<Diagnostic>) {
+pub fn add_edge(edge: Edge, edges: &[Edge]) -> (Vec<Edge>, Option<Diagnostic>) {
+    let (items, diag, _) = add_edge_checked(edge, edges);
+    (items, diag)
+}
+
+/// Adds an edge to `edges`, also reporting whether the slice actually changed.
+///
+/// Returns `(next_edges, optional_diagnostic, changed)`.
+#[must_use]
+pub fn add_edge_checked(mut edge: Edge, edges: &[Edge]) -> (Vec<Edge>, Option<Diagnostic>, bool) {
     if edge.source.is_empty() || edge.target.is_empty() {
         return (
             edges.to_vec(),
             Some(Diagnostic::new("006", error_messages::error006())),
+            false,
         );
     }
 
@@ -163,12 +173,13 @@ pub fn add_edge(mut edge: Edge, edges: &[Edge]) -> (Vec<Edge>, Option<Diagnostic
     }
 
     if connection_exists(&edge, edges) {
-        return (edges.to_vec(), None);
+        return (edges.to_vec(), None, false);
     }
 
+    // Strip empty-equivalent null handles (`None` is omitted on serialization).
     let mut next = edges.to_vec();
     next.push(edge);
-    (next, None)
+    (next, None, true)
 }
 
 /// Reconnects an existing edge identified by `old_edge.id` to `new_connection`.
@@ -181,10 +192,27 @@ pub fn reconnect_edge(
     edges: &[Edge],
     should_replace_id: bool,
 ) -> (Vec<Edge>, Option<Diagnostic>) {
+    let (items, diag, _) =
+        reconnect_edge_checked(old_edge, new_connection, edges, should_replace_id, None);
+    (items, diag)
+}
+
+/// Reconnects an existing edge with optional custom ID and change indicator.
+///
+/// Returns `(next_edges, optional_diagnostic, changed)`.
+#[must_use]
+pub fn reconnect_edge_checked(
+    old_edge: &Edge,
+    new_connection: &Connection,
+    edges: &[Edge],
+    should_replace_id: bool,
+    custom_id: Option<&str>,
+) -> (Vec<Edge>, Option<Diagnostic>, bool) {
     if new_connection.source.is_empty() || new_connection.target.is_empty() {
         return (
             edges.to_vec(),
             Some(Diagnostic::new("006", error_messages::error006())),
+            false,
         );
     }
 
@@ -195,17 +223,21 @@ pub fn reconnect_edge(
                 "007",
                 error_messages::error007(&old_edge.id),
             )),
+            false,
         );
     }
 
     let mut updated = old_edge.clone();
     if should_replace_id {
-        updated.id = get_edge_id(
-            &new_connection.source,
-            new_connection.source_handle.as_deref(),
-            &new_connection.target,
-            new_connection.target_handle.as_deref(),
-        );
+        updated.id = match custom_id {
+            Some(id) => id.to_string(),
+            None => get_edge_id(
+                &new_connection.source,
+                new_connection.source_handle.as_deref(),
+                &new_connection.target,
+                new_connection.target_handle.as_deref(),
+            ),
+        };
     }
     updated.source = new_connection.source.clone();
     updated.target = new_connection.target.clone();
@@ -218,5 +250,5 @@ pub fn reconnect_edge(
         .cloned()
         .collect();
     next.push(updated);
-    (next, None)
+    (next, None, true)
 }

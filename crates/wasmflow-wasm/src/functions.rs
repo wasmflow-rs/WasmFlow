@@ -5,23 +5,30 @@ use serde::Serialize;
 use serde_json::Value;
 use wasm_bindgen::prelude::*;
 use wasmflow_core::{
-    add_edge, apply_edge_changes, apply_node_changes, calc_auto_pan, create_marker_ids,
-    get_bezier_edge_center, get_bezier_path, get_connected_edges, get_control_direction,
-    get_dimensions_after_resize, get_edge_center, get_edge_id, get_edge_toolbar_transform,
-    get_elements_to_remove, get_elevated_edge_z_index, get_incomers, get_marker_id,
-    get_node_toolbar_transform, get_nodes_bounds, get_outgoers, get_simple_bezier_path,
-    get_smooth_step_path, get_step_path, get_straight_path, get_viewport_for_bounds,
-    point_to_renderer_point, reconnect_edge, renderer_point_to_point, snap_position, Align,
-    Connection, ControlPosition, CoordinateExtent, Diagnostic, Dimensions, Edge, EdgeChange,
-    EdgeMarkerType, EdgeToolbarAlignX, EdgeToolbarAlignY, InternalNode, Node, NodeChange,
-    NodeOrigin, Padding, Position, Rect, ResizeBoundaries, ResizeStartValues, SmoothStepParams,
-    SnapGrid, Transform, Viewport, XYPosition, ZIndexMode,
+    add_edge_checked, apply_edge_changes, apply_node_changes, box_to_rect, calc_auto_pan,
+    clamp_position, clamp_position_to_parent, create_marker_ids,
+    evaluate_absolute_position_in_slice, get_bezier_edge_center, get_bezier_path,
+    get_bounds_of_boxes, get_bounds_of_rects, get_connected_edges, get_connection_lookup_key,
+    get_connection_status, get_control_direction, get_dimensions_after_resize, get_edge_center,
+    get_edge_id, get_edge_toolbar_transform, get_elements_to_remove, get_elevated_edge_z_index,
+    get_incomers, get_marker_id, get_node_dimensions, get_node_position_with_origin,
+    get_node_toolbar_transform, get_nodes_bounds, get_outgoers, get_overlapping_area,
+    get_rects_overlapping_area, get_simple_bezier_path, get_smooth_step_path, get_step_path,
+    get_straight_path, get_viewport_for_bounds, handle_expand_parent_from_slices,
+    is_rect_fully_overlapped, node_has_dimensions, node_to_box, node_to_rect,
+    point_to_renderer_point, reconnect_edge_checked, rect_to_box, renderer_point_to_point,
+    snap_position, Align, Box2D, Connection, ControlPosition, CoordinateExtent, Diagnostic,
+    Dimensions, Edge, EdgeChange, EdgeMarkerType, EdgeToolbarAlignX, EdgeToolbarAlignY, HandleType,
+    InternalNode, Node, NodeChange, NodeOrigin, Padding, ParentExpandChild, Position, Rect,
+    ResizeBoundaries, ResizeStartValues, SmoothStepParams, SnapGrid, Transform, Viewport,
+    XYPosition, ZIndexMode,
 };
 
 #[derive(Serialize)]
 struct ListWithDiagnostic<T> {
     items: Vec<T>,
     diagnostic: Option<Diagnostic>,
+    changed: bool,
 }
 
 #[derive(Serialize)]
@@ -376,23 +383,38 @@ pub fn js_add_edge(edge_or_connection: JsValue, edges: JsValue) -> Result<JsValu
     }
     let edge: Edge = serde_json::from_value(val).map_err(|e| JsValue::from_str(&e.to_string()))?;
     let list: Vec<Edge> = from_js(edges)?;
-    let (items, diagnostic) = add_edge(edge, &list);
-    to_js(&ListWithDiagnostic { items, diagnostic })
+    let (items, diagnostic, changed) = add_edge_checked(edge, &list);
+    to_js(&ListWithDiagnostic {
+        items,
+        diagnostic,
+        changed,
+    })
 }
 
-/// Reconnects an existing edge to a new connection.
+/// Reconnects an existing edge to a new connection, with optional custom ID override.
 #[wasm_bindgen(js_name = reconnectEdge)]
 pub fn js_reconnect_edge(
     old_edge: JsValue,
     new_connection: JsValue,
     edges: JsValue,
     should_replace_id: Option<bool>,
+    custom_edge_id: Option<String>,
 ) -> Result<JsValue, JsValue> {
     let old: Edge = from_js(old_edge)?;
     let conn: Connection = from_js(new_connection)?;
     let list: Vec<Edge> = from_js(edges)?;
-    let (items, diagnostic) = reconnect_edge(&old, &conn, &list, should_replace_id.unwrap_or(true));
-    to_js(&ListWithDiagnostic { items, diagnostic })
+    let (items, diagnostic, changed) = reconnect_edge_checked(
+        &old,
+        &conn,
+        &list,
+        should_replace_id.unwrap_or(true),
+        custom_edge_id.as_deref(),
+    );
+    to_js(&ListWithDiagnostic {
+        items,
+        diagnostic,
+        changed,
+    })
 }
 
 /// Returns incomer nodes for `node_id`.
@@ -469,4 +491,214 @@ pub fn js_get_dimensions_after_resize(
         ext,
         cext,
     ))
+}
+
+/// Clamps a position inside `extent`, accounting for optional `dimensions`.
+#[wasm_bindgen(js_name = clampPosition)]
+pub fn js_clamp_position(
+    position: JsValue,
+    extent: JsValue,
+    dimensions: JsValue,
+) -> Result<JsValue, JsValue> {
+    let pos: XYPosition = from_js(position)?;
+    let ext: CoordinateExtent = from_js(extent)?;
+    let dims: Dimensions = from_js_opt(dimensions)?.unwrap_or_default();
+    to_js(&clamp_position(pos, ext, dims))
+}
+
+/// Clamps a child node's absolute position inside its parent node's bounds.
+#[wasm_bindgen(js_name = clampPositionToParent)]
+pub fn js_clamp_position_to_parent(
+    child_position: JsValue,
+    child_dimensions: JsValue,
+    parent: JsValue,
+) -> Result<JsValue, JsValue> {
+    let pos: XYPosition = from_js(child_position)?;
+    let dims: Dimensions = from_js(child_dimensions)?;
+    let p: InternalNode = from_js(parent)?;
+    to_js(&clamp_position_to_parent(pos, dims, &p))
+}
+
+/// Returns the bounding box enclosing both boxes.
+#[wasm_bindgen(js_name = getBoundsOfBoxes)]
+pub fn js_get_bounds_of_boxes(box1: JsValue, box2: JsValue) -> Result<JsValue, JsValue> {
+    let b1: Box2D = from_js(box1)?;
+    let b2: Box2D = from_js(box2)?;
+    to_js(&get_bounds_of_boxes(b1, b2))
+}
+
+/// Returns the union rectangle enclosing both rectangles.
+#[wasm_bindgen(js_name = getBoundsOfRects)]
+pub fn js_get_bounds_of_rects(rect1: JsValue, rect2: JsValue) -> Result<JsValue, JsValue> {
+    let r1: Rect = from_js(rect1)?;
+    let r2: Rect = from_js(rect2)?;
+    to_js(&get_bounds_of_rects(r1, r2))
+}
+
+/// Converts a `Rect` into a `Box2D`.
+#[wasm_bindgen(js_name = rectToBox)]
+pub fn js_rect_to_box(rect: JsValue) -> Result<JsValue, JsValue> {
+    let r: Rect = from_js(rect)?;
+    to_js(&rect_to_box(r))
+}
+
+/// Converts a `Box2D` into a `Rect`.
+#[wasm_bindgen(js_name = boxToRect)]
+pub fn js_box_to_rect(b: JsValue) -> Result<JsValue, JsValue> {
+    let bx: Box2D = from_js(b)?;
+    to_js(&box_to_rect(bx))
+}
+
+/// Converts a `Node` into a `Rect`.
+#[wasm_bindgen(js_name = nodeToRect)]
+pub fn js_node_to_rect(node: JsValue, node_origin: JsValue) -> Result<JsValue, JsValue> {
+    let n: Node = from_js(node)?;
+    let origin: NodeOrigin = from_js_opt(node_origin)?.unwrap_or([0.0, 0.0]);
+    to_js(&node_to_rect(&n, origin))
+}
+
+/// Converts a `Node` into a `Box2D`.
+#[wasm_bindgen(js_name = nodeToBox)]
+pub fn js_node_to_box(node: JsValue, node_origin: JsValue) -> Result<JsValue, JsValue> {
+    let n: Node = from_js(node)?;
+    let origin: NodeOrigin = from_js_opt(node_origin)?.unwrap_or([0.0, 0.0]);
+    to_js(&node_to_box(&n, origin))
+}
+
+/// Computes the ceiled overlapping area between two axis-aligned rectangles.
+#[wasm_bindgen(js_name = getRectsOverlappingArea)]
+#[allow(clippy::too_many_arguments)]
+pub fn js_get_rects_overlapping_area(
+    a_x: f64,
+    a_y: f64,
+    a_w: f64,
+    a_h: f64,
+    b_x: f64,
+    b_y: f64,
+    b_w: f64,
+    b_h: f64,
+) -> f64 {
+    get_rects_overlapping_area(a_x, a_y, a_w, a_h, b_x, b_y, b_w, b_h)
+}
+
+/// Computes the ceiled overlapping area between two `Rect`s.
+#[wasm_bindgen(js_name = getOverlappingArea)]
+pub fn js_get_overlapping_area(rect_a: JsValue, rect_b: JsValue) -> Result<f64, JsValue> {
+    let a: Rect = from_js(rect_a)?;
+    let b: Rect = from_js(rect_b)?;
+    Ok(get_overlapping_area(a, b))
+}
+
+/// Returns `true` when `overlapping_area` covers the full non-zero area of `rect`.
+#[wasm_bindgen(js_name = isRectFullyOverlapped)]
+pub fn js_is_rect_fully_overlapped(overlapping_area: f64, rect: JsValue) -> Result<bool, JsValue> {
+    let r: Rect = from_js(rect)?;
+    Ok(is_rect_fully_overlapped(overlapping_area, r))
+}
+
+/// Returns the resolved dimensions of a node.
+#[wasm_bindgen(js_name = getNodeDimensions)]
+pub fn js_get_node_dimensions(node: JsValue) -> Result<JsValue, JsValue> {
+    let n: Node = from_js(node)?;
+    to_js(&get_node_dimensions(&n))
+}
+
+/// Returns `true` if a node has both width and height defined.
+#[wasm_bindgen(js_name = nodeHasDimensions)]
+pub fn js_node_has_dimensions(node: JsValue) -> Result<bool, JsValue> {
+    let n: Node = from_js(node)?;
+    Ok(node_has_dimensions(&n))
+}
+
+/// Returns a node's top-left position adjusted for its anchor origin.
+#[wasm_bindgen(js_name = getNodePositionWithOrigin)]
+pub fn js_get_node_position_with_origin(
+    node: JsValue,
+    node_origin: JsValue,
+) -> Result<JsValue, JsValue> {
+    let n: Node = from_js(node)?;
+    let origin: NodeOrigin = from_js_opt(node_origin)?.unwrap_or([0.0, 0.0]);
+    to_js(&get_node_position_with_origin(&n, origin))
+}
+
+/// Evaluates a child node's absolute position relative to its parent in `node_lookup`.
+#[wasm_bindgen(js_name = evaluateAbsolutePosition)]
+pub fn js_evaluate_absolute_position(
+    position: JsValue,
+    dimensions: JsValue,
+    parent_id: &str,
+    node_lookup: JsValue,
+    node_origin: JsValue,
+) -> Result<JsValue, JsValue> {
+    let pos: XYPosition = from_js(position)?;
+    let dims: Dimensions = from_js_opt(dimensions)?.unwrap_or_default();
+    let entries: Vec<InternalNode> = from_js(node_lookup)?;
+    let origin: NodeOrigin = from_js_opt(node_origin)?.unwrap_or([0.0, 0.0]);
+    to_js(&evaluate_absolute_position_in_slice(
+        pos, dims, parent_id, &entries, origin,
+    ))
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct JsParentExpandChild {
+    id: String,
+    parent_id: String,
+    rect: Rect,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct JsParentEntry {
+    parent_id: String,
+    child_ids: Vec<String>,
+}
+
+/// Computes parent expansion position/dimension changes and compensating child shifts.
+#[wasm_bindgen(js_name = handleExpandParent)]
+pub fn js_handle_expand_parent(
+    children: JsValue,
+    nodes: JsValue,
+    parents: JsValue,
+    node_origin: JsValue,
+) -> Result<JsValue, JsValue> {
+    let ch: Vec<JsParentExpandChild> = from_js(children)?;
+    let core_ch: Vec<ParentExpandChild> = ch
+        .into_iter()
+        .map(|c| ParentExpandChild {
+            id: c.id,
+            parent_id: c.parent_id,
+            rect: c.rect,
+        })
+        .collect();
+    let node_list: Vec<InternalNode> = from_js(nodes)?;
+    let parent_list: Vec<JsParentEntry> = from_js(parents)?;
+    let core_parents: Vec<(String, Vec<String>)> = parent_list
+        .into_iter()
+        .map(|p| (p.parent_id, p.child_ids))
+        .collect();
+    let origin: NodeOrigin = from_js_opt(node_origin)?.unwrap_or([0.0, 0.0]);
+    to_js(&handle_expand_parent_from_slices(
+        &core_ch,
+        &node_list,
+        &core_parents,
+        origin,
+    ))
+}
+
+/// Returns the lookup key under which connections for a node/handle are stored.
+#[wasm_bindgen(js_name = getConnectionLookupKey)]
+pub fn js_get_connection_lookup_key(
+    node_id: &str,
+    handle_type: JsValue,
+    handle_id: Option<String>,
+) -> Result<String, JsValue> {
+    let ht: Option<HandleType> = from_js_opt(handle_type)?;
+    Ok(get_connection_lookup_key(node_id, ht, handle_id.as_deref()))
+}
+
+/// Returns `"valid"`, `"invalid"`, or `null` for an optional connection validity flag.
+#[wasm_bindgen(js_name = getConnectionStatus)]
+pub fn js_get_connection_status(is_valid: Option<bool>) -> Result<JsValue, JsValue> {
+    to_js(&get_connection_status(is_valid))
 }

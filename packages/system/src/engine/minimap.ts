@@ -25,6 +25,7 @@ export class WasmMinimap {
   };
   private lastPoint: { x: number; y: number } | null = null;
   private activePointerId: number | null = null;
+  private boundDoc: Document | ShadowRoot | null = null;
 
   constructor(
     private svgElement: SVGSVGElement,
@@ -38,13 +39,24 @@ export class WasmMinimap {
     this.opts = options;
   }
 
+  private detachDocListeners(): void {
+    if (!this.boundDoc) {
+      return;
+    }
+    this.boundDoc.removeEventListener('pointermove', this.onPointerMove as EventListener);
+    this.boundDoc.removeEventListener('pointerup', this.onPointerUp as EventListener);
+    this.boundDoc.removeEventListener('pointercancel', this.onPointerUp as EventListener);
+    this.boundDoc = null;
+  }
+
   private onPointerDown = (event: PointerEvent): void => {
     if (!this.opts.pannable || event.button !== 0) {
       return;
     }
     this.activePointerId = event.pointerId;
     this.lastPoint = { x: event.clientX, y: event.clientY };
-    const doc = getHostForElement(this.svgElement);
+    const doc = getHostForElement(event.composedPath?.()?.[0] ?? this.svgElement);
+    this.boundDoc = doc;
     doc.addEventListener('pointermove', this.onPointerMove as EventListener);
     doc.addEventListener('pointerup', this.onPointerUp as EventListener);
     doc.addEventListener('pointercancel', this.onPointerUp as EventListener);
@@ -71,10 +83,7 @@ export class WasmMinimap {
     if (event.pointerId !== this.activePointerId) {
       return;
     }
-    const doc = getHostForElement(this.svgElement);
-    doc.removeEventListener('pointermove', this.onPointerMove as EventListener);
-    doc.removeEventListener('pointerup', this.onPointerUp as EventListener);
-    doc.removeEventListener('pointercancel', this.onPointerUp as EventListener);
+    this.detachDocListeners();
     this.activePointerId = null;
     this.lastPoint = null;
   };
@@ -96,6 +105,7 @@ export class WasmMinimap {
   };
 
   destroy(): void {
+    this.detachDocListeners();
     this.svgElement.removeEventListener('pointerdown', this.onPointerDown);
     this.svgElement.removeEventListener('wheel', this.onWheel);
   }

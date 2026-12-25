@@ -1,0 +1,5 @@
+import type { SmoothStepEdgeProps } from '../../types/index.js';
+declare const SmoothStepEdge: import("svelte").Component<SmoothStepEdgeProps, {}, "">;
+type SmoothStepEdge = ReturnType<typeof SmoothStepEdge>;
+export default SmoothStepEdge;
+//# sourceMappingURL=SmoothStepEdge.svelte.d.ts.map

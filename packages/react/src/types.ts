@@ -1,4 +1,12 @@
-import type { CSSProperties, ComponentType, MouseEvent as ReactMouseEvent, ReactNode } from 'react';
+import type {
+  ComponentType,
+  CSSProperties,
+  HTMLAttributes,
+  MouseEvent as ReactMouseEvent,
+  ReactNode,
+  SVGAttributes,
+  WheelEvent as ReactWheelEvent,
+} from 'react';
 import type {
   AriaLabelConfig,
   ColorMode,
@@ -23,6 +31,7 @@ import type {
   OnConnect,
   OnConnectEnd,
   OnConnectStart,
+  OnError,
   OnMove,
   OnMoveEnd,
   OnMoveStart,
@@ -50,9 +59,16 @@ export type Node<
 > = NodeBase<NodeData, NodeType> & {
   style?: CSSProperties;
   className?: string;
+  focusable?: boolean;
+  ariaRole?: string;
+  domAttributes?: Omit<HTMLAttributes<HTMLDivElement>, 'id' | 'style' | 'className' | 'draggable' | 'role'>;
 };
 
-export type InternalNode<NodeType extends Node = Node> = InternalNodeBase<NodeType>;
+export type InternalNode<NodeType extends Node = Node> = InternalNodeBase<NodeType> & {
+  internals: InternalNodeBase<NodeType>['internals'] & {
+    userNode?: NodeType;
+  };
+};
 
 export type Edge<
   EdgeData extends Record<string, unknown> = Record<string, unknown>,
@@ -66,6 +82,9 @@ export type Edge<
   labelBgBorderRadius?: number;
   style?: CSSProperties;
   className?: string;
+  focusable?: boolean;
+  ariaRole?: string;
+  domAttributes?: Omit<SVGAttributes<SVGGElement>, 'id' | 'style' | 'className' | 'role'>;
 };
 
 export type NodeProps<NodeType extends Node = Node> = {
@@ -87,6 +106,35 @@ export type NodeProps<NodeType extends Node = Node> = {
   height?: number;
   dragHandle?: string;
   parentId?: string;
+};
+
+export type EdgeTextProps = Omit<SVGAttributes<SVGGElement>, 'x' | 'y' | 'children'> & {
+  x: number;
+  y: number;
+  label?: ReactNode;
+  labelStyle?: CSSProperties;
+  labelShowBg?: boolean;
+  labelBgStyle?: CSSProperties;
+  labelBgPadding?: [number, number];
+  labelBgBorderRadius?: number;
+  children?: ReactNode;
+};
+
+export type BaseEdgeProps = {
+  id?: string;
+  path: string;
+  labelX?: number;
+  labelY?: number;
+  label?: ReactNode;
+  labelStyle?: CSSProperties;
+  labelShowBg?: boolean;
+  labelBgStyle?: CSSProperties;
+  labelBgPadding?: [number, number];
+  labelBgBorderRadius?: number;
+  style?: CSSProperties;
+  markerEnd?: string;
+  markerStart?: string;
+  interactionWidth?: number;
 };
 
 export type EdgeProps<EdgeType extends Edge = Edge> = {
@@ -120,13 +168,19 @@ export type EdgeProps<EdgeType extends Edge = Edge> = {
   pathOptions?: Record<string, unknown>;
 };
 
+export type BezierEdgeProps<EdgeType extends Edge = Edge> = EdgeProps<EdgeType>;
+export type SimpleBezierEdgeProps<EdgeType extends Edge = Edge> = EdgeProps<EdgeType>;
+export type SmoothStepEdgeProps<EdgeType extends Edge = Edge> = EdgeProps<EdgeType>;
+export type StepEdgeProps<EdgeType extends Edge = Edge> = EdgeProps<EdgeType>;
+export type StraightEdgeProps<EdgeType extends Edge = Edge> = EdgeProps<EdgeType>;
+
 export type NodeTypes = Record<string, ComponentType<NodeProps<any>>>;
 export type EdgeTypes = Record<string, ComponentType<EdgeProps<any>>>;
 
-export type ConnectionLineComponentProps = {
+export type ConnectionLineComponentProps<NodeType extends Node = Node> = {
   connectionLineStyle?: CSSProperties;
   connectionLineType: ConnectionLineType;
-  fromNode: InternalNode;
+  fromNode: InternalNode<NodeType>;
   fromHandle: HandleBounds;
   fromX: number;
   fromY: number;
@@ -135,16 +189,24 @@ export type ConnectionLineComponentProps = {
   fromPosition: Position;
   toPosition: Position;
   connectionStatus: 'valid' | 'invalid' | null;
-  toNode: InternalNode | null;
+  toNode: InternalNode<NodeType> | null;
   toHandle: HandleBounds | null;
+  pointer?: XYPosition | null;
 };
 
-export type ConnectionLineComponent = ComponentType<ConnectionLineComponentProps>;
+export type ConnectionLineComponent<NodeType extends Node = Node> = ComponentType<
+  ConnectionLineComponentProps<NodeType>
+>;
 
 export type DefaultEdgeOptions = Omit<
   Edge,
   'id' | 'source' | 'target' | 'sourceHandle' | 'targetHandle' | 'selected'
 >;
+
+export type ProOptions = {
+  account?: string;
+  hideAttribution?: boolean;
+};
 
 export type OnNodesChange<NodeType extends Node = Node> = (changes: NodeChange<NodeType>[]) => void;
 export type OnEdgesChange<EdgeType extends Edge = Edge> = (changes: EdgeChange<EdgeType>[]) => void;
@@ -163,10 +225,15 @@ export type OnNodeDrag<NodeType extends Node = Node> = (
   node: NodeType,
   nodes: NodeType[],
 ) => void;
+export type SelectionDragHandler<NodeType extends Node = Node> = OnSelectionDrag<NodeType>;
 export type OnSelectionChangeFunc<NodeType extends Node = Node, EdgeType extends Edge = Edge> = (params: {
   nodes: NodeType[];
   edges: EdgeType[];
 }) => void;
+export type OnInit<NodeType extends Node = Node, EdgeType extends Edge = Edge> = (
+  instance: WasmFlowInstance<NodeType, EdgeType>,
+) => void;
+
 export type FitViewOptions<NodeType extends Node = Node> = {
   padding?: Padding;
   includeHiddenNodes?: boolean;
@@ -174,6 +241,8 @@ export type FitViewOptions<NodeType extends Node = Node> = {
   maxZoom?: number;
   duration?: number;
   interpolate?: 'smooth' | 'linear';
+  /** Optional custom easing function; forwarded once `@wasmflow/system` exposes `ease`. */
+  ease?: (t: number) => number;
   nodes?: (NodeType | { id: string })[];
 };
 
@@ -186,7 +255,31 @@ export type ReactFlowJsonObject<NodeType extends Node = Node, EdgeType extends E
   viewport: Viewport;
 };
 
-export type WasmFlowInstance<NodeType extends Node = Node, EdgeType extends Edge = Edge> = {
+export type UpdateNodeInternals = (nodeId: string | string[]) => void;
+
+export type InternalNodeUpdate = {
+  id: string;
+  nodeElement: HTMLElement;
+  force?: boolean;
+};
+
+export type UseNodeConnectionsParams = {
+  id?: string;
+  handleType?: HandleType;
+  handleId?: string | null;
+  onConnect?: (connections: NodeConnection[]) => void;
+  onDisconnect?: (connections: NodeConnection[]) => void;
+};
+
+export type UseHandleConnectionsParams = {
+  type: HandleType;
+  id?: string | null;
+  nodeId?: string;
+  onConnect?: (connections: NodeConnection[]) => void;
+  onDisconnect?: (connections: NodeConnection[]) => void;
+};
+
+export type GeneralHelpers<NodeType extends Node = Node, EdgeType extends Edge = Edge> = {
   getNodes: () => NodeType[];
   setNodes: (payload: NodeType[] | ((nodes: NodeType[]) => NodeType[])) => void;
   addNodes: (payload: NodeType[] | NodeType) => void;
@@ -235,6 +328,9 @@ export type WasmFlowInstance<NodeType extends Node = Node, EdgeType extends Edge
     handleId?: string | null;
   }) => NodeConnection[];
   fitView: (options?: FitViewOptions<NodeType>) => Promise<boolean>;
+};
+
+export type ViewportHelperFunctions = {
   fitBounds: (bounds: Rect, options?: FitBoundsOptions) => Promise<boolean>;
   setCenter: (x: number, y: number, options?: SetCenterOptions) => Promise<boolean>;
   setViewport: (viewport: Viewport, options?: ViewportHelperFunctionOptions) => Promise<boolean>;
@@ -245,11 +341,19 @@ export type WasmFlowInstance<NodeType extends Node = Node, EdgeType extends Edge
   getZoom: () => number;
   screenToFlowPosition: (pos: XYPosition, options?: { snapToGrid?: boolean }) => XYPosition;
   flowToScreenPosition: (pos: XYPosition) => XYPosition;
-  getEngineMetrics: () => EngineMetrics;
   viewportInitialized: boolean;
 };
 
-export type WasmFlowProps<NodeType extends Node = Node, EdgeType extends Edge = Edge> = {
+export type WasmFlowInstance<NodeType extends Node = Node, EdgeType extends Edge = Edge> = GeneralHelpers<
+  NodeType,
+  EdgeType
+> &
+  ViewportHelperFunctions & {
+    getEngineMetrics: () => EngineMetrics;
+  };
+
+export interface WasmFlowProps<NodeType extends Node = Node, EdgeType extends Edge = Edge>
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'onError'> {
   nodes?: NodeType[];
   edges?: EdgeType[];
   defaultNodes?: NodeType[];
@@ -265,7 +369,11 @@ export type WasmFlowProps<NodeType extends Node = Node, EdgeType extends Edge = 
   onClickConnectStart?: OnConnectStart;
   onClickConnectEnd?: OnConnectEnd<NodeType>;
   onReconnect?: OnReconnect<EdgeType>;
-  onReconnectStart?: (event: MouseEvent | TouchEvent | PointerEvent, edge: EdgeType, handleType: HandleType) => void;
+  onReconnectStart?: (
+    event: MouseEvent | TouchEvent | PointerEvent | ReactMouseEvent,
+    edge: EdgeType,
+    handleType: HandleType,
+  ) => void;
   onReconnectEnd?: (
     event: MouseEvent | TouchEvent | PointerEvent,
     edge: EdgeType,
@@ -279,39 +387,50 @@ export type WasmFlowProps<NodeType extends Node = Node, EdgeType extends Edge = 
   onNodeClick?: NodeMouseHandler<NodeType>;
   onNodeDoubleClick?: NodeMouseHandler<NodeType>;
   onNodeMouseEnter?: NodeMouseHandler<NodeType>;
+  onNodeMouseMove?: NodeMouseHandler<NodeType>;
   onNodeMouseLeave?: NodeMouseHandler<NodeType>;
   onNodeContextMenu?: NodeMouseHandler<NodeType>;
   onNodeDragStart?: OnNodeDrag<NodeType>;
   onNodeDrag?: OnNodeDrag<NodeType>;
   onNodeDragStop?: OnNodeDrag<NodeType>;
-  onSelectionDragStart?: OnSelectionDrag<NodeType>;
-  onSelectionDrag?: OnSelectionDrag<NodeType>;
-  onSelectionDragStop?: OnSelectionDrag<NodeType>;
+  onSelectionDragStart?: SelectionDragHandler<NodeType>;
+  onSelectionDrag?: SelectionDragHandler<NodeType>;
+  onSelectionDragStop?: SelectionDragHandler<NodeType>;
+  onSelectionStart?: (event: ReactMouseEvent) => void;
+  onSelectionEnd?: (event: ReactMouseEvent) => void;
+  onSelectionContextMenu?: (event: ReactMouseEvent, nodes: NodeType[]) => void;
   onSelectionChange?: OnSelectionChangeFunc<NodeType, EdgeType>;
   onEdgeClick?: EdgeMouseHandler<EdgeType>;
   onEdgeDoubleClick?: EdgeMouseHandler<EdgeType>;
   onEdgeMouseEnter?: EdgeMouseHandler<EdgeType>;
+  onEdgeMouseMove?: EdgeMouseHandler<EdgeType>;
   onEdgeMouseLeave?: EdgeMouseHandler<EdgeType>;
   onEdgeContextMenu?: EdgeMouseHandler<EdgeType>;
+  onPaneScroll?: (event?: ReactWheelEvent) => void;
   onPaneClick?: (event: ReactMouseEvent) => void;
   onPaneContextMenu?: (event: ReactMouseEvent | MouseEvent) => void;
+  onPaneMouseEnter?: (event: ReactMouseEvent) => void;
+  onPaneMouseMove?: (event: ReactMouseEvent) => void;
+  onPaneMouseLeave?: (event: ReactMouseEvent) => void;
   onMoveStart?: OnMoveStart;
   onMove?: OnMove;
   onMoveEnd?: OnMoveEnd;
   onViewportChange?: OnViewportChange;
-  onInit?: (instance: WasmFlowInstance<NodeType, EdgeType>) => void;
-  onError?: (id: string, message: string) => void;
+  onInit?: OnInit<NodeType, EdgeType>;
+  onError?: OnError;
   isValidConnection?: IsValidConnection<EdgeType>;
   connectionMode?: ConnectionMode;
   connectionLineType?: ConnectionLineType;
   connectionLineStyle?: CSSProperties;
-  connectionLineComponent?: ConnectionLineComponent;
+  connectionLineComponent?: ConnectionLineComponent<NodeType>;
+  connectionLineContainerStyle?: CSSProperties;
+  connectionLineWrapperStyles?: CSSProperties;
   connectionRadius?: number;
   connectionDragThreshold?: number;
   connectOnClick?: boolean;
   edgesReconnectable?: boolean;
   reconnectRadius?: number;
-  defaultMarkerColor?: string;
+  defaultMarkerColor?: string | null;
   defaultViewport?: Viewport;
   viewport?: Viewport;
   fitView?: boolean;
@@ -335,7 +454,10 @@ export type WasmFlowProps<NodeType extends Node = Node, EdgeType extends Edge = 
   onlyRenderVisibleElements?: boolean;
   autoPanOnConnect?: boolean;
   autoPanOnNodeDrag?: boolean;
+  autoPanOnSelection?: boolean;
+  autoPanOnNodeFocus?: boolean;
   autoPanSpeed?: number;
+  clickDistance?: number;
   nodeDragThreshold?: number;
   paneDragThreshold?: number;
   panOnDrag?: boolean | number[];
@@ -358,14 +480,18 @@ export type WasmFlowProps<NodeType extends Node = Node, EdgeType extends Edge = 
   noWheelClassName?: string;
   noPanClassName?: string;
   colorMode?: ColorMode;
+  forceColorMode?: ColorMode;
+  width?: number;
+  height?: number;
+  debug?: boolean;
   ariaLabelConfig?: Partial<AriaLabelConfig>;
-  proOptions?: { hideAttribution?: boolean };
+  proOptions?: ProOptions;
   attributionPosition?: PanelPosition;
   id?: string;
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
-};
+}
 
 export type ReactFlowProps<NodeType extends Node = Node, EdgeType extends Edge = Edge> = WasmFlowProps<
   NodeType,

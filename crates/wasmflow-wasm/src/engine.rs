@@ -392,6 +392,13 @@ impl WasmFlowEngine {
         to_js(&self.pan_zoom.set_viewport(vp))
     }
 
+    /// Silently syncs the camera viewport from controlled props without emitting move callbacks.
+    #[wasm_bindgen(js_name = syncViewport)]
+    pub fn sync_viewport(&mut self, viewport: JsValue) -> Result<bool, JsValue> {
+        let vp: Viewport = from_js(viewport)?;
+        Ok(self.pan_zoom.sync_viewport(vp))
+    }
+
     /// Pans the viewport by `(dx, dy)` screen pixels.
     #[wasm_bindgen(js_name = panBy)]
     pub fn pan_by(&mut self, dx: f64, dy: f64) -> Result<JsValue, JsValue> {
@@ -541,6 +548,24 @@ impl WasmFlowEngine {
     pub fn tick_viewport_transition(&mut self, now_ms: f64) -> Result<JsValue, JsValue> {
         match self.pan_zoom.tick_transition(now_ms) {
             Some((viewport, done)) => to_js(&TickSummary { viewport, done }),
+            None => Ok(JsValue::UNDEFINED),
+        }
+    }
+
+    /// Samples the active viewport transition at an already-eased interpolation factor `t`.
+    #[wasm_bindgen(js_name = sampleTransitionAt)]
+    pub fn sample_transition_at(&mut self, t: f64) -> Result<JsValue, JsValue> {
+        match self.pan_zoom.sample_transition_at(t) {
+            Some(viewport) => to_js(&viewport),
+            None => Ok(JsValue::UNDEFINED),
+        }
+    }
+
+    /// Snaps the active viewport transition to its constrained target and clears it.
+    #[wasm_bindgen(js_name = finishViewportTransition)]
+    pub fn finish_viewport_transition(&mut self) -> Result<JsValue, JsValue> {
+        match self.pan_zoom.finish_transition() {
+            Some(viewport) => to_js(&viewport),
             None => Ok(JsValue::UNDEFINED),
         }
     }

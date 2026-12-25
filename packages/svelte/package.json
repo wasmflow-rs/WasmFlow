@@ -27,7 +27,7 @@
     "src/lib"
   ],
   "scripts": {
-    "build": "svelte-package",
+    "build": "svelte-package && node scripts/build-styles.mjs",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run"
   },

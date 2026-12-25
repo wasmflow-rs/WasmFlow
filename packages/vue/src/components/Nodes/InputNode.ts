@@ -1,0 +1,25 @@
+import { Position } from '@wasmflow/system';
+import { defineComponent, Fragment, h } from 'vue';
+import Handle from '../Handle/Handle.vue';
+import type { NodeProps } from '../../types';
+
+const InputNode = defineComponent<NodeProps>({
+  name: 'InputNode',
+  inheritAttrs: false,
+  props: ['id', 'type', 'data', 'isConnectable', 'sourcePosition'],
+  setup(props) {
+    return () => {
+      const label = props.data?.label;
+      return h(Fragment, null, [
+        typeof label === 'object' && label !== null ? h(label as any) : (label as string),
+        h(Handle, {
+          type: 'source',
+          position: props.sourcePosition ?? Position.Bottom,
+          isConnectable: props.isConnectable,
+        }),
+      ]);
+    };
+  },
+});
+
+export default InputNode;

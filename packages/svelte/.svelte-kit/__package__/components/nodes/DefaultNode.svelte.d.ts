@@ -1,0 +1,5 @@
+import type { NodeProps } from '../../types/index.js';
+declare const DefaultNode: import("svelte").Component<NodeProps, {}, "">;
+type DefaultNode = ReturnType<typeof DefaultNode>;
+export default DefaultNode;
+//# sourceMappingURL=DefaultNode.svelte.d.ts.map

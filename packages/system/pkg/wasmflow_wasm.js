@@ -194,6 +194,17 @@ export class WasmFlowEngine {
         return takeFromExternrefTable0(ret[0]);
     }
     /**
+     * Snaps the active viewport transition to its constrained target and clears it.
+     * @returns {any}
+     */
+    finishViewportTransition() {
+        const ret = wasm.wasmflowengine_finishViewportTransition(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
      * Projects flow-space coordinates into pane-relative screen coordinates.
      * @param {number} x
      * @param {number} y
@@ -491,6 +502,18 @@ export class WasmFlowEngine {
         wasm.wasmflowengine_pinchStart(this.__wbg_ptr, x1, y1, x2, y2);
     }
     /**
+     * Samples the active viewport transition at an already-eased interpolation factor `t`.
+     * @param {number} t
+     * @returns {any}
+     */
+    sampleTransitionAt(t) {
+        const ret = wasm.wasmflowengine_sampleTransitionAt(this.__wbg_ptr, t);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
      * Projects pane-relative screen coordinates into flow space.
      * @param {number} x
      * @param {number} y
@@ -636,6 +659,18 @@ export class WasmFlowEngine {
             throw takeFromExternrefTable0(ret[1]);
         }
         return takeFromExternrefTable0(ret[0]);
+    }
+    /**
+     * Silently syncs the camera viewport from controlled props without emitting move callbacks.
+     * @param {any} viewport
+     * @returns {boolean}
+     */
+    syncViewport(viewport) {
+        const ret = wasm.wasmflowengine_syncViewport(this.__wbg_ptr, viewport);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] !== 0;
     }
     /**
      * Advances the active viewport transition.
@@ -811,6 +846,19 @@ export function applyNodeChanges(changes, nodes) {
 }
 
 /**
+ * Converts a `Box2D` into a `Rect`.
+ * @param {any} b
+ * @returns {any}
+ */
+export function boxToRect(b) {
+    const ret = wasm.boxToRect(b);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * Computes auto-pan delta `[dx, dy]`.
  * @param {any} pos
  * @param {any} bounds
@@ -820,6 +868,36 @@ export function applyNodeChanges(changes, nodes) {
  */
 export function calcAutoPan(pos, bounds, speed, distance) {
     const ret = wasm.calcAutoPan(pos, bounds, !isLikeNone(speed), isLikeNone(speed) ? 0 : speed, !isLikeNone(distance), isLikeNone(distance) ? 0 : distance);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Clamps a position inside `extent`, accounting for optional `dimensions`.
+ * @param {any} position
+ * @param {any} extent
+ * @param {any} dimensions
+ * @returns {any}
+ */
+export function clampPosition(position, extent, dimensions) {
+    const ret = wasm.clampPosition(position, extent, dimensions);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Clamps a child node's absolute position inside its parent node's bounds.
+ * @param {any} child_position
+ * @param {any} child_dimensions
+ * @param {any} parent
+ * @returns {any}
+ */
+export function clampPositionToParent(child_position, child_dimensions, parent) {
+    const ret = wasm.clampPositionToParent(child_position, child_dimensions, parent);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }
@@ -848,6 +926,25 @@ export function createMarkerIds(edges, flow_id, default_color, default_marker_st
         throw e;
     }
     const ret = wasm.createMarkerIds(edges, ptr0, len0, ptr1, len1, default_marker_start, default_marker_end);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Evaluates a child node's absolute position relative to its parent in `node_lookup`.
+ * @param {any} position
+ * @param {any} dimensions
+ * @param {string} parent_id
+ * @param {any} node_lookup
+ * @param {any} node_origin
+ * @returns {any}
+ */
+export function evaluateAbsolutePosition(position, dimensions, parent_id, node_lookup, node_origin) {
+    const ptr0 = passStringToWasm0(parent_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.evaluateAbsolutePosition(position, dimensions, ptr0, len0, node_lookup, node_origin);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }
@@ -894,6 +991,34 @@ export function getBezierPath(source_x, source_y, source_position, target_x, tar
 }
 
 /**
+ * Returns the bounding box enclosing both boxes.
+ * @param {any} box1
+ * @param {any} box2
+ * @returns {any}
+ */
+export function getBoundsOfBoxes(box1, box2) {
+    const ret = wasm.getBoundsOfBoxes(box1, box2);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Returns the union rectangle enclosing both rectangles.
+ * @param {any} rect1
+ * @param {any} rect2
+ * @returns {any}
+ */
+export function getBoundsOfRects(rect1, rect2) {
+    const ret = wasm.getBoundsOfRects(rect1, rect2);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * Returns edges connected to any node ID in `node_ids`.
  * @param {any} node_ids
  * @param {any} edges
@@ -901,6 +1026,56 @@ export function getBezierPath(source_x, source_y, source_position, target_x, tar
  */
 export function getConnectedEdges(node_ids, edges) {
     const ret = wasm.getConnectedEdges(node_ids, edges);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Returns the lookup key under which connections for a node/handle are stored.
+ * @param {string} node_id
+ * @param {any} handle_type
+ * @param {string | null} [handle_id]
+ * @returns {string}
+ */
+export function getConnectionLookupKey(node_id, handle_type, handle_id) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(node_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(handle_id) ? 0 : passStringToWasm0(handle_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.getConnectionLookupKey(ptr0, len0, handle_type, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * Returns `"valid"`, `"invalid"`, or `null` for an optional connection validity flag.
+ * @param {boolean | null} [is_valid]
+ * @returns {any}
+ */
+export function getConnectionStatus(is_valid) {
+    const ret = wasm.getConnectionStatus(isLikeNone(is_valid) ? 0xFFFFFF : is_valid ? 1 : 0);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }
@@ -1088,6 +1263,33 @@ export function getMarkerId(marker, flow_id) {
 }
 
 /**
+ * Returns the resolved dimensions of a node.
+ * @param {any} node
+ * @returns {any}
+ */
+export function getNodeDimensions(node) {
+    const ret = wasm.getNodeDimensions(node);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Returns a node's top-left position adjusted for its anchor origin.
+ * @param {any} node
+ * @param {any} node_origin
+ * @returns {any}
+ */
+export function getNodePositionWithOrigin(node, node_origin) {
+    const ret = wasm.getNodePositionWithOrigin(node, node_origin);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * Computes CSS transform string for a `NodeToolbar`.
  * @param {any} node_rect
  * @param {any} viewport
@@ -1144,6 +1346,37 @@ export function getOutgoers(node_id, nodes, edges) {
         throw takeFromExternrefTable0(ret[1]);
     }
     return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Computes the ceiled overlapping area between two `Rect`s.
+ * @param {any} rect_a
+ * @param {any} rect_b
+ * @returns {number}
+ */
+export function getOverlappingArea(rect_a, rect_b) {
+    const ret = wasm.getOverlappingArea(rect_a, rect_b);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0];
+}
+
+/**
+ * Computes the ceiled overlapping area between two axis-aligned rectangles.
+ * @param {number} a_x
+ * @param {number} a_y
+ * @param {number} a_w
+ * @param {number} a_h
+ * @param {number} b_x
+ * @param {number} b_y
+ * @param {number} b_w
+ * @param {number} b_h
+ * @returns {number}
+ */
+export function getRectsOverlappingArea(a_x, a_y, a_w, a_h, b_x, b_y, b_w, b_h) {
+    const ret = wasm.getRectsOverlappingArea(a_x, a_y, a_w, a_h, b_x, b_y, b_w, b_h);
+    return ret;
 }
 
 /**
@@ -1241,10 +1474,81 @@ export function getViewportForBounds(bounds, width, height, min_zoom, max_zoom, 
 }
 
 /**
+ * Computes parent expansion position/dimension changes and compensating child shifts.
+ * @param {any} children
+ * @param {any} nodes
+ * @param {any} parents
+ * @param {any} node_origin
+ * @returns {any}
+ */
+export function handleExpandParent(children, nodes, parents, node_origin) {
+    const ret = wasm.handleExpandParent(children, nodes, parents, node_origin);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * Installs a readable panic hook in the browser console when the WASM module initializes.
  */
 export function init_panic_hook() {
     wasm.init_panic_hook();
+}
+
+/**
+ * Returns `true` when `overlapping_area` covers the full non-zero area of `rect`.
+ * @param {number} overlapping_area
+ * @param {any} rect
+ * @returns {boolean}
+ */
+export function isRectFullyOverlapped(overlapping_area, rect) {
+    const ret = wasm.isRectFullyOverlapped(overlapping_area, rect);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] !== 0;
+}
+
+/**
+ * Returns `true` if a node has both width and height defined.
+ * @param {any} node
+ * @returns {boolean}
+ */
+export function nodeHasDimensions(node) {
+    const ret = wasm.nodeHasDimensions(node);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] !== 0;
+}
+
+/**
+ * Converts a `Node` into a `Box2D`.
+ * @param {any} node
+ * @param {any} node_origin
+ * @returns {any}
+ */
+export function nodeToBox(node, node_origin) {
+    const ret = wasm.nodeToBox(node, node_origin);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Converts a `Node` into a `Rect`.
+ * @param {any} node
+ * @param {any} node_origin
+ * @returns {any}
+ */
+export function nodeToRect(node, node_origin) {
+    const ret = wasm.nodeToRect(node, node_origin);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
 }
 
 /**
@@ -1264,15 +1568,31 @@ export function pointToRendererPoint(point, transform, snap_to_grid, snap_grid) 
 }
 
 /**
- * Reconnects an existing edge to a new connection.
+ * Reconnects an existing edge to a new connection, with optional custom ID override.
  * @param {any} old_edge
  * @param {any} new_connection
  * @param {any} edges
  * @param {boolean | null} [should_replace_id]
+ * @param {string | null} [custom_edge_id]
  * @returns {any}
  */
-export function reconnectEdge(old_edge, new_connection, edges, should_replace_id) {
-    const ret = wasm.reconnectEdge(old_edge, new_connection, edges, isLikeNone(should_replace_id) ? 0xFFFFFF : should_replace_id ? 1 : 0);
+export function reconnectEdge(old_edge, new_connection, edges, should_replace_id, custom_edge_id) {
+    var ptr0 = isLikeNone(custom_edge_id) ? 0 : passStringToWasm0(custom_edge_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len0 = WASM_VECTOR_LEN;
+    const ret = wasm.reconnectEdge(old_edge, new_connection, edges, isLikeNone(should_replace_id) ? 0xFFFFFF : should_replace_id ? 1 : 0, ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Converts a `Rect` into a `Box2D`.
+ * @param {any} rect
+ * @returns {any}
+ */
+export function rectToBox(rect) {
+    const ret = wasm.rectToBox(rect);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }

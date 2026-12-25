@@ -1,0 +1,5 @@
+import type { NodeResizerProps } from './types.js';
+declare const NodeResizer: import("svelte").Component<NodeResizerProps, {}, "">;
+type NodeResizer = ReturnType<typeof NodeResizer>;
+export default NodeResizer;
+//# sourceMappingURL=NodeResizer.svelte.d.ts.map

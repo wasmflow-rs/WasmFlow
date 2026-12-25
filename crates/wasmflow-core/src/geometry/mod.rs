@@ -295,6 +295,15 @@ pub fn node_to_box(node: &Node, node_origin: NodeOrigin) -> Box2D {
     }
 }
 
+/// Returns `true` when two string sets contain the exact same elements.
+#[must_use]
+pub fn are_sets_equal<S: std::hash::BuildHasher>(
+    a: &std::collections::HashSet<String, S>,
+    b: &std::collections::HashSet<String, S>,
+) -> bool {
+    a.len() == b.len() && a.iter().all(|item| b.contains(item))
+}
+
 /// Evaluates a child node's absolute position relative to its parent in `node_lookup`.
 #[must_use]
 pub fn evaluate_absolute_position(
@@ -306,6 +315,24 @@ pub fn evaluate_absolute_position(
 ) -> XYPosition {
     let mut abs = position;
     if let Some(parent) = node_lookup.get(parent_id) {
+        let origin = parent.node.origin.unwrap_or(node_origin);
+        abs.x += parent.internals.position_absolute.x - dimensions.width * origin[0];
+        abs.y += parent.internals.position_absolute.y - dimensions.height * origin[1];
+    }
+    abs
+}
+
+/// Evaluates a child node's absolute position against a flat slice of [`InternalNode`]s.
+#[must_use]
+pub fn evaluate_absolute_position_in_slice(
+    position: XYPosition,
+    dimensions: Dimensions,
+    parent_id: &str,
+    nodes: &[InternalNode],
+    node_origin: NodeOrigin,
+) -> XYPosition {
+    let mut abs = position;
+    if let Some(parent) = nodes.iter().find(|n| n.node.id == parent_id) {
         let origin = parent.node.origin.unwrap_or(node_origin);
         abs.x += parent.internals.position_absolute.x - dimensions.width * origin[0];
         abs.y += parent.internals.position_absolute.y - dimensions.height * origin[1];

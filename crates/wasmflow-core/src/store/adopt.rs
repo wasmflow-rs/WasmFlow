@@ -5,9 +5,9 @@ use crate::geometry::{
     get_node_position_with_origin, internal_node_to_rect,
 };
 use crate::types::{
-    CoordinateExtent, Dimensions, HandleBounds, HandleType, InternalNode, MeasuredDimensions, Node,
-    NodeChange, NodeExtent, NodeHandleBounds, NodeInternals, NodeOrigin, Rect, SetAttributes,
-    XYPosition, ZIndexMode,
+    CoordinateExtent, Dimensions, HandleBounds, HandleType, InternalNode, Node, NodeChange,
+    NodeExtent, NodeHandleBounds, NodeInternals, NodeOrigin, Rect, SetAttributes, XYPosition,
+    ZIndexMode,
 };
 use indexmap::{IndexMap, IndexSet};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -50,6 +50,48 @@ pub struct AdoptResult {
     pub has_selected_nodes: bool,
     /// IDs of nodes created, modified, or removed during adoption.
     pub updated_nodes: IndexSet<String>,
+}
+
+/// Returns `true` when `z_index_mode` is [`ZIndexMode::Manual`].
+#[must_use]
+pub const fn is_manual_z_index_mode(z_index_mode: ZIndexMode) -> bool {
+    matches!(z_index_mode, ZIndexMode::Manual)
+}
+
+/// Recomputes `position_absolute` for all nodes in `node_lookup` respecting subflows and extents.
+pub fn update_absolute_positions(
+    node_lookup: &mut IndexMap<String, InternalNode>,
+    parent_lookup: &mut FxHashMap<String, IndexSet<String>>,
+    options: AdoptOptions,
+) {
+    let selected_node_z =
+        if options.elevate_nodes_on_select && !is_manual_z_index_mode(options.z_index_mode) {
+            SELECTED_NODE_Z
+        } else {
+            0.0
+        };
+    let entries: Vec<(String, Option<String>)> = node_lookup
+        .iter()
+        .map(|(id, n)| (id.clone(), n.node.parent_id.clone()))
+        .collect();
+    let mut updated = IndexSet::new();
+    for (id, parent_id) in entries {
+        if let Some(pid) = parent_id {
+            update_child_node(
+                &id,
+                &pid,
+                node_lookup,
+                parent_lookup,
+                options,
+                selected_node_z,
+                None,
+                &mut updated,
+            );
+        } else if let Some(node) = node_lookup.get_mut(&id) {
+            node.internals.position_absolute =
+                get_root_position_absolute(&node.node, options.node_origin, options.node_extent);
+        }
+    }
 }
 
 fn calculate_z(node: &Node, selected_node_z: f64, z_index_mode: ZIndexMode) -> f64 {
@@ -145,6 +187,7 @@ pub fn adopt_user_nodes(
             if user_node.measured.is_some() {
                 existing.measured = user_node.measured.unwrap_or_default();
             }
+            existing.internals.root_parent_index = None;
             existing.internals.z = calculate_z(user_node, selected_node_z, options.z_index_mode);
             existing.internals.position_absolute = get_root_position_absolute(
                 &existing.node,
@@ -207,29 +250,15 @@ fn build_internal_node(
     options: AdoptOptions,
     selected_node_z: f64,
 ) -> InternalNode {
-    // Preserve previous measured dimensions/handles when user re-passes a node without clearing `measured`.
-    let measured = match user_node.measured {
-        Some(m) => m,
-        None => prev.map_or_else(MeasuredDimensions::default, |p| p.measured),
-    };
-    let handle_bounds = parse_handles(user_node, prev).or_else(|| {
-        if user_node.handles.is_none() && user_node.measured.is_some() {
-            prev.and_then(|p| p.internals.handle_bounds.clone())
-        } else {
-            None
-        }
-    });
-
-    let mut effective_node = user_node.clone();
-    if effective_node.measured.is_none() && (measured.width.is_some() || measured.height.is_some())
-    {
-        effective_node.measured = Some(measured);
-    }
+    // Match upstream adoptUserNodes: if a changed user node omits `measured`, reset
+    // `measured` and `handle_bounds` so observers re-measure the node.
+    let measured = user_node.measured.unwrap_or_default();
+    let handle_bounds = parse_handles(user_node, prev);
 
     InternalNode {
         internals: NodeInternals {
             position_absolute: get_root_position_absolute(
-                &effective_node,
+                user_node,
                 options.node_origin,
                 options.node_extent,
             ),
@@ -384,6 +413,25 @@ pub fn update_child_node(
             updated_nodes.insert(parent_id.to_string());
         }
     }
+}
+
+/// Computes parent expansion changes from flat node and parent-child slices (for FFI/WASM callers).
+#[must_use]
+pub fn handle_expand_parent_from_slices(
+    children: &[ParentExpandChild],
+    nodes: &[InternalNode],
+    parents: &[(String, Vec<String>)],
+    node_origin: NodeOrigin,
+) -> Vec<NodeChange> {
+    let node_lookup: IndexMap<String, InternalNode> = nodes
+        .iter()
+        .map(|n| (n.node.id.clone(), n.clone()))
+        .collect();
+    let parent_lookup: FxHashMap<String, IndexSet<String>> = parents
+        .iter()
+        .map(|(pid, cids)| (pid.clone(), cids.iter().cloned().collect()))
+        .collect();
+    handle_expand_parent(children, &node_lookup, &parent_lookup, node_origin)
 }
 
 /// Computes parent position/dimension changes and compensating child shifts when children exceed parent bounds.
