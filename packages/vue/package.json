@@ -1,0 +1,51 @@
+{
+  "name": "@wasmflow/vue",
+  "version": "0.1.0",
+  "description": "Full-parity Vue 3 bindings for WasmFlow backed by Rust/WASM",
+  "type": "module",
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
+    },
+    "./dist/base.css": "./dist/base.css",
+    "./dist/style.css": "./dist/style.css",
+    "./dist/xy-theme.css": "./dist/xy-theme.css",
+    "./base.css": "./dist/base.css",
+    "./style.css": "./dist/style.css",
+    "./xy-theme.css": "./dist/xy-theme.css"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "vite build && vue-tsc --declaration --emitDeclarationOnly --outDir dist",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@wasmflow/system": "workspace:*"
+  },
+  "peerDependencies": {
+    "@vue/reactivity": "^3.5.13",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.3",
+    "@vue/reactivity": "^3.5.13",
+    "jsdom": "^26.1.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.3",
+    "vue": "^3.5.13",
+    "vue-tsc": "^2.2.8"
+  }
+}

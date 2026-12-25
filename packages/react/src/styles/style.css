@@ -1,0 +1,26 @@
+@import "@wasmflow/system/styles/init.css";
+@import "@wasmflow/system/styles/style.css";
+@import "@wasmflow/system/styles/xy-theme.css";
+@import "@wasmflow/system/styles/node-resizer.css";
+
+.wasm-flow__edge-label-btn {
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.wasm-flow__handle {
+  transition: transform 120ms ease, border-color 120ms ease, background-color 120ms ease;
+}
+
+.wasm-flow__handle.valid {
+  background-color: #22c55e;
+  border-color: #15803d;
+}
+
+.wasm-flow__handle.connectingto {
+  transform-origin: center;
+}
+
+.wasm-flow__handle.connectingfrom {
+  background-color: var(--xy-theme-primary, #ff0073);
+}

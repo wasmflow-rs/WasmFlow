@@ -1,0 +1,49 @@
+{
+  "name": "@wasmflow/svelte",
+  "version": "0.1.0",
+  "description": "Full-parity Svelte 5 bindings for WasmFlow backed by Rust/WASM",
+  "type": "module",
+  "svelte": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "svelte": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./dist/base.css": "./dist/base.css",
+    "./dist/style.css": "./dist/style.css",
+    "./dist/xy-theme.css": "./dist/xy-theme.css",
+    "./base.css": "./dist/base.css",
+    "./style.css": "./dist/style.css",
+    "./xy-theme.css": "./dist/xy-theme.css"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "files": [
+    "dist",
+    "src/lib"
+  ],
+  "scripts": {
+    "build": "svelte-package",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@wasmflow/system": "workspace:*"
+  },
+  "peerDependencies": {
+    "svelte": "^5.25.0"
+  },
+  "devDependencies": {
+    "@sveltejs/package": "^3.0.2",
+    "@sveltejs/vite-plugin-svelte": "^5.0.3",
+    "jsdom": "^26.1.0",
+    "svelte": "^5.30.0",
+    "svelte-check": "^4.1.6",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.3"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "name": "@wasmflow/react",
+  "version": "0.1.0",
+  "description": "Full-parity React bindings for WasmFlow backed by Rust/WASM",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./dist/style.css": "./src/styles/style.css",
+    "./dist/base.css": "./src/styles/base.css",
+    "./style.css": "./src/styles/style.css",
+    "./base.css": "./src/styles/base.css"
+  },
+  "dependencies": {
+    "@wasmflow/system": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "typescript": "^5.8.3"
+  }
+}

@@ -1,0 +1,229 @@
+import type { NodeChange, NodeDragItem, Viewport, XYPosition } from '../types';
+import { getHostForElement } from '../utils/dom';
+import { calcAutoPan } from '../utils';
+import { hasSelector } from '../utils/events';
+import type { WasmFlowEngine } from '../wasm';
+
+export type WasmDragOptions = {
+  nodeId?: string;
+  noDragClassName?: string;
+  handleSelector?: string;
+  isSelectable?: boolean;
+  getPaneElement: () => HTMLElement | null;
+  getMultiSelectionActive: () => boolean;
+  getAutoPanOnNodeDrag: () => boolean;
+  getAutoPanSpeed: () => number;
+  panBy: (delta: XYPosition) => boolean;
+  onNodeMouseDown?: (nodeId: string) => void;
+  onChanges: (changes: NodeChange[], dragItems: NodeDragItem[], phase: 'start' | 'drag' | 'stop', event: PointerEvent) => void;
+  onError?: (id: string, message: string) => void;
+};
+
+type DragResult = {
+  justStarted: boolean;
+  dragging: boolean;
+  changed: boolean;
+  changes: NodeChange[];
+  dragItems: NodeDragItem[];
+  diagnostics: { id: string; message: string }[];
+};
+
+/**
+ * Zero-D3 native PointerEvent drag adapter delegating drag math & snapping to Rust `DragEngine`.
+ */
+export class WasmDrag {
+  private opts: WasmDragOptions | null = null;
+  private activePointerId: number | null = null;
+  private autoPanRaf: number | null = null;
+  private lastScreen: XYPosition = { x: 0, y: 0 };
+  private lastEvent: PointerEvent | null = null;
+  private paneBounds: DOMRect | null = null;
+  private started = false;
+  private moved = false;
+
+  constructor(
+    private domNode: HTMLElement,
+    private engine: WasmFlowEngine,
+  ) {
+    domNode.addEventListener('pointerdown', this.onPointerDown);
+  }
+
+  update(options: WasmDragOptions): void {
+    this.opts = options;
+  }
+
+  private onPointerDown = (event: PointerEvent): void => {
+    const opts = this.opts;
+    if (!opts || event.button !== 0) {
+      return;
+    }
+    if (opts.noDragClassName && hasSelector(event.target, `.${opts.noDragClassName}`, this.domNode)) {
+      return;
+    }
+    if (opts.handleSelector && !hasSelector(event.target, opts.handleSelector, this.domNode)) {
+      return;
+    }
+
+    const pane = opts.getPaneElement();
+    this.paneBounds = pane?.getBoundingClientRect() ?? null;
+    const screenX = event.clientX - (this.paneBounds?.left ?? 0);
+    const screenY = event.clientY - (this.paneBounds?.top ?? 0);
+    const flow = this.engine.screenToFlowPosition(screenX, screenY, false) as XYPosition;
+
+    this.activePointerId = event.pointerId;
+    this.lastScreen = { x: screenX, y: screenY };
+    this.lastEvent = event;
+    this.started = false;
+    this.moved = false;
+
+    if (opts.isSelectable && opts.nodeId) {
+      opts.onNodeMouseDown?.(opts.nodeId);
+    }
+
+    const res = this.engine.startDrag(
+      screenX,
+      screenY,
+      flow.x,
+      flow.y,
+      opts.nodeId,
+      opts.getMultiSelectionActive(),
+    ) as DragResult;
+
+    if (res.justStarted) {
+      this.started = true;
+      opts.onChanges(res.changes, res.dragItems, 'start', event);
+    }
+
+    const doc = getHostForElement(this.domNode);
+    doc.addEventListener('pointermove', this.onPointerMove as EventListener);
+    doc.addEventListener('pointerup', this.onPointerUp as EventListener);
+    doc.addEventListener('pointercancel', this.onPointerUp as EventListener);
+  };
+
+  private onPointerMove = (event: PointerEvent): void => {
+    const opts = this.opts;
+    if (!opts || event.pointerId !== this.activePointerId) {
+      return;
+    }
+    this.lastEvent = event;
+    const screenX = event.clientX - (this.paneBounds?.left ?? 0);
+    const screenY = event.clientY - (this.paneBounds?.top ?? 0);
+    this.lastScreen = { x: screenX, y: screenY };
+    const flow = this.engine.screenToFlowPosition(screenX, screenY, false) as XYPosition;
+
+    const res = this.engine.updateDrag(
+      screenX,
+      screenY,
+      flow.x,
+      flow.y,
+      opts.getMultiSelectionActive(),
+    ) as DragResult;
+
+    for (const d of res.diagnostics) {
+      opts.onError?.(d.id, d.message);
+    }
+
+    if (res.justStarted) {
+      this.started = true;
+      opts.onChanges(res.changes, res.dragItems, 'start', event);
+      if (opts.getAutoPanOnNodeDrag() && this.autoPanRaf === null) {
+        this.startAutoPan();
+      }
+    }
+
+    if (res.changed) {
+      this.moved = true;
+      opts.onChanges(res.changes, res.dragItems, 'drag', event);
+    }
+  };
+
+  private startAutoPan(): void {
+    const tick = () => {
+      const opts = this.opts;
+      if (!opts || !this.started || !this.paneBounds || !opts.getAutoPanOnNodeDrag()) {
+        this.autoPanRaf = null;
+        return;
+      }
+      const raw = calcAutoPan(
+        this.lastScreen,
+        { width: this.paneBounds.width, height: this.paneBounds.height },
+        opts.getAutoPanSpeed(),
+        40,
+      );
+      const [dx, dy] = this.engine.constrainAutoPan(raw[0], raw[1]) as [number, number];
+      if ((dx !== 0 || dy !== 0) && opts.panBy({ x: dx, y: dy }) && this.lastEvent) {
+        const vp = this.engine.getViewport() as Viewport;
+        const flow = {
+          x: (this.lastScreen.x - vp.x) / vp.zoom,
+          y: (this.lastScreen.y - vp.y) / vp.zoom,
+        };
+        const res = this.engine.updateDrag(
+          this.lastScreen.x,
+          this.lastScreen.y,
+          flow.x,
+          flow.y,
+          opts.getMultiSelectionActive(),
+        ) as DragResult;
+        if (res.changed) {
+          this.moved = true;
+          opts.onChanges(res.changes, res.dragItems, 'drag', this.lastEvent);
+        }
+      }
+      this.autoPanRaf = requestAnimationFrame(tick);
+    };
+    this.autoPanRaf = requestAnimationFrame(tick);
+  }
+
+  private stopAutoPan(): void {
+    if (this.autoPanRaf !== null) {
+      cancelAnimationFrame(this.autoPanRaf);
+      this.autoPanRaf = null;
+    }
+  }
+
+  private suppressNextClick(sourceEvent: PointerEvent): void {
+    const view = sourceEvent.view ?? window;
+    const handler = (clickEvent: MouseEvent) => {
+      clickEvent.preventDefault();
+      clickEvent.stopImmediatePropagation();
+    };
+    view.addEventListener('click', handler, { capture: true });
+    setTimeout(() => view.removeEventListener('click', handler, { capture: true }), 0);
+  }
+
+  private onPointerUp = (event: PointerEvent): void => {
+    const opts = this.opts;
+    if (event.pointerId !== this.activePointerId) {
+      return;
+    }
+    this.stopAutoPan();
+    const doc = getHostForElement(this.domNode);
+    doc.removeEventListener('pointermove', this.onPointerMove as EventListener);
+    doc.removeEventListener('pointerup', this.onPointerUp as EventListener);
+    doc.removeEventListener('pointercancel', this.onPointerUp as EventListener);
+
+    const endRes = this.engine.endDrag() as {
+      changed: boolean;
+      changes: NodeChange[];
+      dragItems: NodeDragItem[];
+    };
+
+    if (this.moved) {
+      this.suppressNextClick(event);
+    }
+
+    if (this.started && opts) {
+      opts.onChanges(endRes.changes, endRes.dragItems, 'stop', event);
+    }
+
+    this.activePointerId = null;
+    this.started = false;
+    this.moved = false;
+    this.lastEvent = null;
+  };
+
+  destroy(): void {
+    this.stopAutoPan();
+    this.domNode.removeEventListener('pointerdown', this.onPointerDown);
+  }
+}
