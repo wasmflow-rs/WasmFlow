@@ -19,13 +19,49 @@ export function mergeStyles(...styles: (string | Record<string, unknown> | undef
   return parts.length ? parts.join('; ') : undefined;
 }
 
+/** Strips functions, symbols, and circular refs so user `data` crosses serde-wasm-bindgen cleanly. */
+export function sanitizeJsonValue(value: unknown, seen = new WeakSet<object>()): unknown {
+  if (value === null || value === undefined) return value;
+  const t = typeof value;
+  if (t === 'string' || t === 'boolean') return value;
+  if (t === 'number') return Number.isFinite(value) ? value : null;
+  if (t === 'function' || t === 'symbol' || t === 'bigint') return undefined;
+  if (typeof value !== 'object') return undefined;
+  if (seen.has(value)) return undefined;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    const arr = value.map((item) => {
+      const cleaned = sanitizeJsonValue(item, seen);
+      return cleaned === undefined ? null : cleaned;
+    });
+    seen.delete(value);
+    return arr;
+  }
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    const cleaned = sanitizeJsonValue(v, seen);
+    if (cleaned !== undefined) {
+      out[k] = cleaned;
+    }
+  }
+  seen.delete(value);
+  return out;
+}
+
+export function sanitizeJsonObject(
+  value: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  return sanitizeJsonValue(value) as Record<string, unknown>;
+}
+
 /** Strips Svelte-only/non-JSON fields and unwraps proxies before sending nodes into Rust WASM. */
 export function toEngineNode(node: Node): NodeBase {
   return {
     id: node.id,
     type: node.type,
     position: { x: node.position.x, y: node.position.y },
-    data: node.data ?? {},
+    data: sanitizeJsonObject(node.data) ?? {},
     sourcePosition: node.sourcePosition,
     targetPosition: node.targetPosition,
     hidden: node.hidden,
@@ -73,6 +109,7 @@ export function toEngineEdge(edge: Edge): EdgeBase {
     ariaLabel: edge.ariaLabel,
     interactionWidth: edge.interactionWidth,
     label: typeof edge.label === 'string' ? edge.label : undefined,
+    data: sanitizeJsonObject(edge.data),
     pathOptions: edge.pathOptions ? { ...edge.pathOptions } : undefined,
   };
 }

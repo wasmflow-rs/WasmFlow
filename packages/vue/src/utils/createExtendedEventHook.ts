@@ -1,14 +1,19 @@
+import { shallowRef } from 'vue';
 import type { EventHookTrigger } from '../types';
 
 export function createExtendedEventHook<T = any>(): EventHookTrigger<T> {
   const listeners = new Set<(param: T) => void>();
+  const count = shallowRef(0);
 
   const off = (fn: (param: T) => void): void => {
-    listeners.delete(fn);
+    if (listeners.delete(fn)) {
+      count.value = listeners.size;
+    }
   };
 
   const on = (fn: (param: T) => void): { off: () => void } => {
     listeners.add(fn);
+    count.value = listeners.size;
     return { off: () => off(fn) };
   };
 
@@ -20,7 +25,10 @@ export function createExtendedEventHook<T = any>(): EventHookTrigger<T> {
 
   const clear = (): void => {
     listeners.clear();
+    count.value = 0;
   };
 
-  return { on, off, trigger, clear };
+  const hasListeners = (): boolean => count.value > 0;
+
+  return { on, off, trigger, clear, hasListeners };
 }

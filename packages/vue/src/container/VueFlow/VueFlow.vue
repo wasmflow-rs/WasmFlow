@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { WasmPanZoom, type Connection, type FinalConnectionState, type HandleType, type Viewport } from '@wasmflow/system';
-import { getCurrentInstance, markRaw, onMounted, onUnmounted, shallowRef, toRaw, watch, watchEffect } from 'vue';
+import { computed, getCurrentInstance, markRaw, onMounted, onUnmounted, shallowRef, toRaw, watch, watchEffect } from 'vue';
 import A11yDescriptions from '../../components/A11y/A11yDescriptions.vue';
 import Attribution from '../../components/Attribution/Attribution.vue';
 import ConnectionLine from '../../components/ConnectionLine/ConnectionLine.vue';
@@ -64,7 +64,11 @@ const emit = defineEmits<{
   connect: [connection: Connection];
   connectStart: [payload: { event?: MouseTouchEvent; nodeId: string | null; handleId: string | null; handleType: HandleType | null }];
   connectEnd: [payload: { event?: MouseTouchEvent; connectionState: FinalConnectionState<any> }];
+  clickConnectStart: [payload: { event?: MouseTouchEvent; nodeId: string | null; handleId: string | null; handleType: HandleType | null }];
+  clickConnectEnd: [payload: { event?: MouseTouchEvent; connectionState: FinalConnectionState<any> }];
   reconnect: [payload: { oldEdge: Edge; newConnection: Connection }];
+  reconnectStart: [payload: { event: MouseTouchEvent; edge: Edge; handleType: HandleType }];
+  reconnectEnd: [payload: { event: MouseTouchEvent; edge: Edge; handleType: HandleType; connectionState: FinalConnectionState<any> }];
   nodeClick: [payload: NodeMouseEvent];
   nodeDoubleClick: [payload: NodeMouseEvent];
   nodeMouseEnter: [payload: NodeMouseEvent];
@@ -74,6 +78,9 @@ const emit = defineEmits<{
   nodeDragStart: [payload: NodeDragEvent];
   nodeDrag: [payload: NodeDragEvent];
   nodeDragStop: [payload: NodeDragEvent];
+  selectionDragStart: [payload: { event: MouseTouchEvent; nodes: Node[] }];
+  selectionDrag: [payload: { event: MouseTouchEvent; nodes: Node[] }];
+  selectionDragStop: [payload: { event: MouseTouchEvent; nodes: Node[] }];
   edgeClick: [payload: EdgeMouseEvent];
   edgeDoubleClick: [payload: EdgeMouseEvent];
   edgeMouseEnter: [payload: EdgeMouseEvent];
@@ -194,13 +201,20 @@ watch(
   () => [
     props.minZoom, props.maxZoom, props.translateExtent, props.nodeExtent, props.nodeOrigin,
     props.snapToGrid, props.snapGrid, props.nodesDraggable, props.nodesConnectable,
-    props.elementsSelectable, props.elevateNodesOnSelect, props.elevateEdgesOnSelect,
-    props.zIndexMode, props.onlyRenderVisibleElements, props.panOnDrag, props.panOnScroll,
-    props.panOnScrollMode, props.panOnScrollSpeed, props.preventScrolling, props.zoomOnScroll,
-    props.zoomOnPinch, props.zoomOnDoubleClick, props.selectionOnDrag, props.selectionMode,
-    props.nodeTypes, props.edgeTypes, props.defaultEdgeOptions, props.defaultMarkerColor,
-    props.connectionMode, props.connectionLineType, props.connectionRadius,
-    props.autoConnect, props.applyDefault, props.colorMode, props.debug, props.proOptions,
+    props.nodesFocusable, props.edgesFocusable, props.edgesReconnectable, props.elementsSelectable,
+    props.selectNodesOnDrag, props.elevateNodesOnSelect, props.elevateEdgesOnSelect,
+    props.zIndexMode, props.onlyRenderVisibleElements, props.autoPanOnConnect, props.autoPanOnNodeDrag,
+    props.autoPanSpeed, props.nodeDragThreshold, props.paneDragThreshold, props.paneClickDistance,
+    props.connectionRadius, props.connectionDragThreshold, props.connectionMode, props.connectionLineType,
+    props.connectionLineStyle, props.connectionLineComponent, props.connectOnClick, props.reconnectRadius,
+    props.panOnDrag, props.panOnScroll, props.panOnScrollMode, props.panOnScrollSpeed,
+    props.preventScrolling, props.zoomOnScroll, props.zoomOnPinch, props.zoomOnDoubleClick,
+    props.selectionOnDrag, props.selectionMode, props.selectionKeyCode, props.multiSelectionKeyCode,
+    props.deleteKeyCode, props.zoomActivationKeyCode, props.panActivationKeyCode, props.disableKeyboardA11y,
+    props.noDragClassName, props.noWheelClassName, props.noPanClassName, props.ariaLabelConfig,
+    props.colorMode, props.defaultEdgeOptions, props.defaultMarkerColor, props.isValidConnection,
+    props.onBeforeDelete, props.fitViewOptions, props.fitViewOnInit, props.fitView,
+    props.nodeTypes, props.edgeTypes, props.debug, props.proOptions, props.autoConnect, props.applyDefault,
   ],
   syncOptionProps,
 );
@@ -212,23 +226,39 @@ const deleteKeyPressed = useKeyPress(() => store.deleteKeyCode);
 const zoomActivationKeyPressed = useKeyPress(() => store.zoomActivationKeyCode);
 const panActivationKeyPressed = useKeyPress(() => store.panActivationKeyCode);
 
-watch(multiSelectionKeyPressed, (val) => {
-  store.multiSelectionActive = val;
-});
-watch(zoomActivationKeyPressed, (val) => {
-  store.zoomActivationKeyPressed = val;
-});
-watch(panActivationKeyPressed, (val) => {
-  store.panActivationKeyPressed = val;
-});
-watch(deleteKeyPressed, (pressed) => {
-  if (!pressed) return;
-  const selNodes = store.nodes.filter((n) => n.selected);
-  const selEdges = store.edges.filter((e) => e.selected);
-  if (selNodes.length || selEdges.length) {
-    void instance.deleteElements({ nodes: selNodes, edges: selEdges });
-  }
-});
+watch(
+  multiSelectionKeyPressed,
+  (val) => {
+    store.multiSelectionActive = val;
+  },
+  { flush: 'sync' },
+);
+watch(
+  zoomActivationKeyPressed,
+  (val) => {
+    store.zoomActivationKeyPressed = val;
+  },
+  { flush: 'sync' },
+);
+watch(
+  panActivationKeyPressed,
+  (val) => {
+    store.panActivationKeyPressed = val;
+  },
+  { flush: 'sync' },
+);
+watch(
+  deleteKeyPressed,
+  (pressed) => {
+    if (!pressed) return;
+    const selNodes = store.nodes.filter((n) => n.selected);
+    const selEdges = store.edges.filter((e) => e.selected);
+    if (selNodes.length || selEdges.length) {
+      void instance.deleteElements({ nodes: selNodes, edges: selEdges });
+    }
+  },
+  { flush: 'sync' },
+);
 
 // Mirror instance emits to Vue component emits
 const unsubs: Array<{ off: () => void }> = [];
@@ -256,7 +286,17 @@ bridge('connect', (c) => {
 });
 bridge('connectStart', (p) => emit('connectStart', p));
 bridge('connectEnd', (p) => emit('connectEnd', p));
-bridge('reconnect', (p) => emit('reconnect', p));
+bridge('clickConnectStart', (p) => emit('clickConnectStart', p));
+bridge('clickConnectEnd', (p) => emit('clickConnectEnd', p));
+if (vnodeProps['onReconnect']) {
+  bridge('reconnect', (p) => emit('reconnect', p));
+}
+if (vnodeProps['onReconnectStart']) {
+  bridge('reconnectStart', (p) => emit('reconnectStart', p));
+}
+if (vnodeProps['onReconnectEnd']) {
+  bridge('reconnectEnd', (p) => emit('reconnectEnd', p));
+}
 bridge('nodeClick', (p) => emit('nodeClick', p));
 bridge('nodeDoubleClick', (p) => emit('nodeDoubleClick', p));
 bridge('nodeMouseEnter', (p) => emit('nodeMouseEnter', p));
@@ -266,6 +306,9 @@ bridge('nodeContextMenu', (p) => emit('nodeContextMenu', p));
 bridge('nodeDragStart', (p) => emit('nodeDragStart', p));
 bridge('nodeDrag', (p) => emit('nodeDrag', p));
 bridge('nodeDragStop', (p) => emit('nodeDragStop', p));
+bridge('selectionDragStart', (p) => emit('selectionDragStart', p));
+bridge('selectionDrag', (p) => emit('selectionDrag', p));
+bridge('selectionDragStop', (p) => emit('selectionDragStop', p));
 bridge('edgeClick', (p) => emit('edgeClick', p));
 bridge('edgeDoubleClick', (p) => emit('edgeDoubleClick', p));
 bridge('edgeMouseEnter', (p) => emit('edgeMouseEnter', p));
@@ -341,6 +384,9 @@ onMounted(() => {
   const rect = el.getBoundingClientRect();
   store.dimensions = { width: rect.width, height: rect.height };
   toRaw(instance.engine).setViewportSize(rect.width, rect.height);
+  if (store.onlyRenderVisibleElements) {
+    instance.refreshVisibility();
+  }
 
   if (typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver((entries) => {
@@ -385,6 +431,16 @@ onUnmounted(() => {
   store.viewportRef = null;
 });
 
+const resolvedColorMode = computed<'light' | 'dark'>(() => {
+  if (store.colorMode === 'system') {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    return 'light';
+  }
+  return store.colorMode;
+});
+
 defineExpose({
   instance,
   store,
@@ -402,7 +458,7 @@ export default {
     ref="rootRef"
     :data-id="store.id"
     class="wasm-flow"
-    :class="store.colorMode"
+    :class="resolvedColorMode"
     style="width: 100%; height: 100%; overflow: hidden; position: relative"
   >
     <div class="wasm-flow__renderer wasm-flow__container">

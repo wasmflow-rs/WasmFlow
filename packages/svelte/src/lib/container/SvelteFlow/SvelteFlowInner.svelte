@@ -469,7 +469,8 @@
       noPanClassName: store.noPanClass,
       userSelectionActive: store.userSelectionActive,
       panOnScroll: store.panOnScroll,
-      panOnDrag: store.panOnDrag,
+      panOnDrag:
+        store.selectionKeyPressed && store.elementsSelectable ? false : store.panOnDrag,
       panOnScrollMode: store.panOnScrollMode,
       panOnScrollSpeed: store.panOnScrollSpeed,
       preventScrolling: store.preventScrolling,

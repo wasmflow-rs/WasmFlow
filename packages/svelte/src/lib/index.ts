@@ -130,7 +130,6 @@ export {
   type ResizeParams,
   type ResizeParamsWithDirection,
   type ResizeDragEvent,
-  type IsValidConnection,
   type NodeConnection,
   type AriaLabelConfig,
   type FitBounds,

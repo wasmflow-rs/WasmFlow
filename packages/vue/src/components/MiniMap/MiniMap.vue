@@ -132,13 +132,7 @@ const d = computed(() => {
     a${r},${r} 0 0 1 ${r},-${r}z`;
 });
 
-onMounted(() => {
-  if (el.value) {
-    minimapInstance = new WasmMinimap(el.value, toRaw(engine));
-  }
-});
-
-watchEffect(() => {
+const updateMinimap = () => {
   minimapInstance?.update({
     pannable: props.pannable,
     zoomable: props.zoomable,
@@ -149,7 +143,16 @@ watchEffect(() => {
       void setViewport(nextVp);
     },
   });
+};
+
+onMounted(() => {
+  if (el.value) {
+    minimapInstance = new WasmMinimap(el.value, toRaw(engine));
+    updateMinimap();
+  }
 });
+
+watchEffect(updateMinimap);
 
 onUnmounted(() => {
   minimapInstance?.destroy();

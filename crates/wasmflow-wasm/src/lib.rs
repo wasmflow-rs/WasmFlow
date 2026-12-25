@@ -9,9 +9,10 @@ pub use functions::*;
 use serde::{de::DeserializeOwned, Serialize};
 use wasm_bindgen::prelude::*;
 
-/// Installs a readable panic hook in the browser console when the WASM module initializes.
+/// Installs a readable panic hook in the browser console when built with the `debug` feature.
 #[wasm_bindgen(start)]
 pub fn init_panic_hook() {
+    #[cfg(feature = "debug")]
     console_error_panic_hook::set_once();
 }
 

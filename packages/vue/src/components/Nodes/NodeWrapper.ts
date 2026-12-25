@@ -102,20 +102,23 @@ const NodeWrapper = defineComponent({
       },
     );
 
-    watchEffect((onCleanup) => {
-      const el = nodeEl.value;
+    const isDraggable = computed(() => {
       const n = internalNode.value;
-      const draggable = n ? (n.draggable ?? store.nodesDraggable) : false;
-      const selectable = n ? (n.selectable ?? store.elementsSelectable) : false;
-      if (!el || !n || !draggable) {
-        return;
-      }
+      return n ? (n.draggable ?? store.nodesDraggable) : false;
+    });
+    const isSelectable = computed(() => {
+      const n = internalNode.value;
+      return n ? (n.selectable ?? store.elementsSelectable) : false;
+    });
 
-      drag = new WasmDrag(el, toRaw(engine));
+    const updateDragOptions = () => {
+      if (!drag) return;
+      const n = internalNode.value;
+      const selectable = isSelectable.value;
       drag.update({
         nodeId: props.id,
         noDragClassName: store.noDragClassName,
-        handleSelector: n.dragHandle,
+        handleSelector: n?.dragHandle,
         isSelectable: selectable,
         getPaneElement: () => store.paneRef,
         getMultiSelectionActive: () => store.multiSelectionActive,
@@ -149,11 +152,29 @@ const NodeWrapper = defineComponent({
         },
         onError: (errId, message) => emits.error.trigger(new Error(`[${errId}] ${message}`) as any),
       });
+    };
 
-      onCleanup(() => {
-        drag?.destroy();
-        drag = null;
-      });
+    watch(
+      [nodeEl, isDraggable, () => props.id],
+      ([el, draggable], _prev, onCleanup) => {
+        if (!el || !draggable) {
+          return;
+        }
+        drag = new WasmDrag(el, toRaw(engine));
+        updateDragOptions();
+        onCleanup(() => {
+          drag?.destroy();
+          drag = null;
+        });
+      },
+      { immediate: true },
+    );
+
+    watchEffect(() => {
+      void internalNode.value?.dragHandle;
+      void store.noDragClassName;
+      void isSelectable.value;
+      updateDragOptions();
     });
 
     onUnmounted(() => {
@@ -182,7 +203,12 @@ const NodeWrapper = defineComponent({
 
       const onClick = (event: MouseEvent) => {
         if (selectable) {
-          addSelectedNodes([n.id]);
+          if (n.selected && store.multiSelectionActive) {
+            removeSelectedNodes([n.id]);
+            nodeEl.value?.blur();
+          } else {
+            addSelectedNodes([n.id]);
+          }
         }
         emits.nodeClick.trigger({ event, node: n.internals.userNode });
       };

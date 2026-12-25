@@ -5,7 +5,15 @@ import type { Node } from '../types/nodes.js';
 export { addEdge, reconnectEdge } from './edges.js';
 export { getElementsData, shallowElementData } from './data.js';
 export { matchesKeyDefinitions, isModifierReleased, normalizeKeyDefinitions } from './keyboard.js';
-export { mergeStyles, toStyleString, toEngineNode, toEngineEdge, getMarkerUrl } from './style.js';
+export {
+  mergeStyles,
+  toStyleString,
+  toEngineNode,
+  toEngineEdge,
+  getMarkerUrl,
+  sanitizeJsonObject,
+  sanitizeJsonValue,
+} from './style.js';
 
 export function isNode<NodeType extends Node = Node>(element: unknown): element is NodeType {
   return isNodeBase(element);

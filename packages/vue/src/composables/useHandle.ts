@@ -5,7 +5,7 @@ import {
   type Connection,
   type HandleType,
 } from '@wasmflow/system';
-import { toRaw, toValue, type MaybeRefOrGetter } from 'vue';
+import { isRef, toRaw, type MaybeRefOrGetter } from 'vue';
 import type { InternalNode, MouseTouchEvent, VueFinalConnectionState, VueIsValidConnection } from '../types';
 import { useVueFlow } from './useVueFlow';
 import { useVueFlowStore } from './useVueFlowStore';
@@ -35,8 +35,13 @@ export function useHandle({
     useVueFlow();
   const store = useVueFlowStore();
 
+  function unwrap<T>(val: MaybeRefOrGetter<T> | undefined): T | undefined {
+    if (val === undefined) return undefined;
+    return isRef(val) ? val.value : (val as T);
+  }
+
   function getIsValidConnection(): VueIsValidConnection | undefined {
-    return toValue(isValidConnection) || store.isValidConnection || undefined;
+    return unwrap(isValidConnection) || store.isValidConnection || undefined;
   }
 
   function handlePointerDown(event: MouseTouchEvent) {
@@ -61,9 +66,9 @@ export function useHandle({
     startHandleConnection({
       engine: toRaw(engine),
       event: pointerEvent,
-      nodeId: toValue(nodeId),
-      handleId: toValue(handleId),
-      handleType: toValue(type),
+      nodeId: unwrap(nodeId) ?? '',
+      handleId: unwrap(handleId) ?? null,
+      handleType: unwrap(type) ?? 'source',
       domNode: store.vueFlowRef,
       flowId,
       lib: 'wasm',
@@ -82,7 +87,7 @@ export function useHandle({
           handleId: params.handleId,
           handleType: params.handleType,
         });
-        if (toValue(reconnectHandleType)) {
+        if (unwrap(reconnectHandleType)) {
           onReconnectStart?.(evt);
         }
       },
@@ -97,7 +102,7 @@ export function useHandle({
         emits.connectEnd.trigger({ event: evt, connectionState: connectionState as any });
       },
       onReconnectEnd: (evt, connectionState) => {
-        if (toValue(reconnectHandleType)) {
+        if (unwrap(reconnectHandleType)) {
           onReconnectEnd?.(evt, connectionState as any);
         }
       },
@@ -110,9 +115,9 @@ export function useHandle({
       return;
     }
 
-    const currentNodeId = toValue(nodeId);
-    const currentHandleId = toValue(handleId);
-    const currentType = toValue(type);
+    const currentNodeId = unwrap(nodeId) ?? '';
+    const currentHandleId = unwrap(handleId) ?? null;
+    const currentType = unwrap(type) ?? 'source';
 
     if (!store.connectionClickStartHandle) {
       emits.clickConnectStart.trigger({
@@ -122,11 +127,12 @@ export function useHandle({
         handleType: currentType,
       });
 
+      const handlePosAttr = (event.currentTarget as Element | null)?.getAttribute('data-handlepos') as Position | null;
       store.connectionClickStartHandle = {
         nodeId: currentNodeId,
         type: currentType,
         id: currentHandleId,
-        position: Position.Top,
+        position: handlePosAttr ?? Position.Top,
         width: 0,
         height: 0,
         ...getEventPosition(event),

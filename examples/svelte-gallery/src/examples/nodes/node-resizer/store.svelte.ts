@@ -1,0 +1,13 @@
+function createResizerStore() {
+  let keepAspectRatio = $state(false);
+  return {
+    get keepAspectRatio() {
+      return keepAspectRatio;
+    },
+    set keepAspectRatio(value: boolean) {
+      keepAspectRatio = value;
+    },
+  };
+}
+
+export const resizerStore = createResizerStore();

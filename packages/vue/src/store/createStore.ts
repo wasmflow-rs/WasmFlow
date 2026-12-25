@@ -9,6 +9,7 @@ import {
   getIncomers as getIncomersSystem,
   getNodesBounds as getNodesBoundsSystem,
   getOutgoers as getOutgoersSystem,
+  handleParentExpand,
   infiniteExtent,
   NodeChangeset,
   PanOnScrollMode,
@@ -23,6 +24,7 @@ import {
   type HandleType,
   type NodeChange,
   type NodeConnection,
+  type ParentExpandChild,
   type Rect,
   type Viewport,
   type ViewportHelperFunctionOptions,
@@ -277,6 +279,7 @@ export function createVueFlowStore<NodeType extends Node = Node, EdgeType extend
   }) as unknown as VueFlowState<NodeType, EdgeType>;
 
   let destroyed = false;
+  let inParentExpand = false;
   let lastSelectedNodeIds = '';
   let lastSelectedEdgeIds = '';
   let wasInitialized = false;
@@ -292,6 +295,74 @@ export function createVueFlowStore<NodeType extends Node = Node, EdgeType extend
 
   const toPlainEdge = (e: EdgeType): EdgeType => {
     return { ...stripRaw(e) };
+  };
+
+  const stripUndefined = (obj: Record<string, unknown>): Record<string, unknown> => {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (v !== undefined && typeof v !== 'function' && typeof v !== 'symbol') {
+        out[k] = toRaw(v);
+      }
+    }
+    return out;
+  };
+
+  const toEngineNode = (n: NodeType): Record<string, unknown> => {
+    const raw = stripRaw(n);
+    const out = stripUndefined({
+      id: raw.id,
+      position: { x: raw.position.x, y: raw.position.y },
+      type: raw.type,
+      measured: raw.measured ? { ...toRaw(raw.measured) } : undefined,
+      width: raw.width,
+      height: raw.height,
+      initialWidth: raw.initialWidth,
+      initialHeight: raw.initialHeight,
+      parentId: raw.parentId,
+      extent: raw.extent,
+      expandParent: raw.expandParent,
+      origin: raw.origin,
+      handles: raw.handles,
+      zIndex: raw.zIndex,
+      selected: raw.selected,
+      dragging: raw.dragging,
+      draggable: raw.draggable,
+      selectable: raw.selectable,
+      connectable: raw.connectable,
+      deletable: raw.deletable,
+      hidden: raw.hidden,
+      dragHandle: raw.dragHandle,
+      sourcePosition: raw.sourcePosition,
+      targetPosition: raw.targetPosition,
+      className: raw.className,
+      ariaLabel: raw.ariaLabel,
+    });
+    out.data = {};
+    return out;
+  };
+
+  const toEngineEdge = (e: EdgeType): Record<string, unknown> => {
+    const raw = stripRaw(e);
+    return stripUndefined({
+      id: raw.id,
+      source: raw.source,
+      target: raw.target,
+      sourceHandle: raw.sourceHandle,
+      targetHandle: raw.targetHandle,
+      type: raw.type,
+      animated: raw.animated,
+      hidden: raw.hidden,
+      deletable: raw.deletable,
+      selectable: raw.selectable,
+      selected: raw.selected,
+      zIndex: raw.zIndex,
+      ariaLabel: raw.ariaLabel ?? undefined,
+      interactionWidth: raw.interactionWidth,
+      markerStart: raw.markerStart,
+      markerEnd: raw.markerEnd,
+      reconnectable: raw.reconnectable,
+      className: raw.className,
+    });
   };
 
   const syncEngineOptions = (): void => {
@@ -406,7 +477,7 @@ export function createVueFlowStore<NodeType extends Node = Node, EdgeType extend
     const nextNodes =
       typeof nodesOrUpdater === 'function' ? nodesOrUpdater(state.nodes) : nodesOrUpdater;
     const plain = nextNodes.map(toPlainNode);
-    const adopt = engine.setNodes(plain) as { nodesInitialized: boolean };
+    const adopt = engine.setNodes(plain.map(toEngineNode)) as { nodesInitialized: boolean };
     state.nodes = plain;
     const metrics = rebuildInternalNodes(plain);
     state.nodesInitialized = adopt.nodesInitialized ?? metrics.nodesInitialized;
@@ -433,7 +504,7 @@ export function createVueFlowStore<NodeType extends Node = Node, EdgeType extend
       const plain = toPlainEdge(e);
       return defaults ? ({ ...stripRaw(defaults), ...plain } as EdgeType) : plain;
     });
-    engine.setEdges(normalized);
+    engine.setEdges(normalized.map(toEngineEdge));
     const edgeLookup = new Map<string, EdgeType>();
     for (const e of normalized) {
       edgeLookup.set(e.id, e);
@@ -471,6 +542,55 @@ export function createVueFlowStore<NodeType extends Node = Node, EdgeType extend
       setNodes(applyChangesWithStableData(changes, prev, next));
     }
     emits.nodesChange.trigger(changeset);
+
+    if (!inParentExpand) {
+      const expandChildren: ParentExpandChild[] = [];
+      const seen = new Set<string>();
+      for (const c of changes) {
+        if (c.type !== 'position' && c.type !== 'dimensions') continue;
+        if (seen.has(c.id)) continue;
+        const internal = state.nodeLookup.get(c.id);
+        if (!internal || !internal.expandParent || !internal.parentId) continue;
+        seen.add(c.id);
+        expandChildren.push({
+          id: internal.id,
+          parentId: internal.parentId,
+          rect: {
+            x: internal.internals.positionAbsolute.x,
+            y: internal.internals.positionAbsolute.y,
+            width: internal.measured?.width ?? internal.width ?? 0,
+            height: internal.measured?.height ?? internal.height ?? 0,
+          },
+        });
+      }
+      if (expandChildren.length > 0) {
+        const parentLookup = new Map<string, Map<string, InternalNode<NodeType>>>();
+        for (const n of state.internalNodes) {
+          if (n.parentId) {
+            let children = parentLookup.get(n.parentId);
+            if (!children) {
+              children = new Map();
+              parentLookup.set(n.parentId, children);
+            }
+            children.set(n.id, n);
+          }
+        }
+        const expandChanges = handleParentExpand(
+          expandChildren,
+          state.nodeLookup as never,
+          parentLookup as never,
+          toRaw(state.nodeOrigin),
+        );
+        if (expandChanges.length > 0) {
+          inParentExpand = true;
+          try {
+            emitNodeChanges(expandChanges as NodeChange<any>[]);
+          } finally {
+            inParentExpand = false;
+          }
+        }
+      }
+    }
   };
 
   const emitEdgeChanges = (changes: EdgeChange<any>[]): void => {
@@ -610,6 +730,9 @@ export function createVueFlowStore<NodeType extends Node = Node, EdgeType extend
     const next = engine.setViewport(vp) as Viewport;
     state.viewport = { ...next };
     state.transform = [next.x, next.y, next.zoom];
+    if (state.onlyRenderVisibleElements) {
+      refreshVisibility();
+    }
     emits.viewportChange.trigger(next);
     return true;
   };
@@ -627,6 +750,9 @@ export function createVueFlowStore<NodeType extends Node = Node, EdgeType extend
     if (res.changed) {
       state.viewport = { ...res.viewport };
       state.transform = [res.viewport.x, res.viewport.y, res.viewport.zoom];
+      if (state.onlyRenderVisibleElements) {
+        refreshVisibility();
+      }
       emits.viewportChange.trigger(res.viewport);
     }
     return res.changed;
@@ -765,8 +891,17 @@ export function createVueFlowStore<NodeType extends Node = Node, EdgeType extend
       return;
     }
     const patch = typeof nodeUpdate === 'function' ? nodeUpdate(current) : nodeUpdate;
-    if (opts.replace) {
-      emitNodeChanges([{ id: nid, type: 'replace', item: { ...toPlainNode(current), ...patch, id: nid } }]);
+    const hasExplicitUndefined = Object.keys(patch).some((k) => (patch as Record<string, unknown>)[k] === undefined);
+    if (opts.replace || hasExplicitUndefined) {
+      const nextItem = { ...toPlainNode(current), ...patch, id: nid } as NodeType;
+      if (hasExplicitUndefined) {
+        for (const k of Object.keys(patch)) {
+          if ((patch as Record<string, unknown>)[k] === undefined) {
+            delete (nextItem as Record<string, unknown>)[k];
+          }
+        }
+      }
+      emitNodeChanges([{ id: nid, type: 'replace', item: nextItem }]);
     } else {
       emitNodeChanges([{ id: nid, type: 'update', item: patch }]);
     }
@@ -1078,6 +1213,12 @@ export function createVueFlowStore<NodeType extends Node = Node, EdgeType extend
     if (patch.autoConnect !== undefined) state.autoConnect = patch.autoConnect;
     if (patch.applyDefault !== undefined) state.applyDefault = patch.applyDefault;
     syncEngineOptions();
+    if (patch.zIndexMode !== undefined || patch.elevateNodesOnSelect !== undefined) {
+      rebuildInternalNodes(state.nodes);
+    }
+    if (patch.onlyRenderVisibleElements !== undefined || patch.elevateEdgesOnSelect !== undefined || patch.zIndexMode !== undefined) {
+      refreshVisibility();
+    }
   };
 
   syncEngineOptions();

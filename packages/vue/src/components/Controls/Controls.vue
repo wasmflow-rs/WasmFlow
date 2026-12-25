@@ -40,8 +40,9 @@ function onFitViewHandler() {
 }
 
 function onInteractiveChangeHandler() {
-  setInteractive(!isInteractive.value);
-  emit('interactionChange', !isInteractive.value);
+  const next = !isInteractive.value;
+  setInteractive(next);
+  emit('interactionChange', next);
 }
 </script>
 

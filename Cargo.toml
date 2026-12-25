@@ -33,6 +33,8 @@ all = { level = "deny", priority = 10 }
 redundant_clone = { level = "deny", priority = 9 }
 
 [profile.release]
-opt-level = "s"
-lto = true
+opt-level = "z"
+lto = "fat"
 codegen-units = 1
+panic = "abort"
+strip = true

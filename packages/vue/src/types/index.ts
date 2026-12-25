@@ -203,17 +203,20 @@ export type InternalNode<NodeType extends Node = Node> = Omit<
 export type Edge<
   Data extends Record<string, unknown> = Record<string, unknown>,
   Type extends string | undefined = string | undefined,
-> = Omit<EdgeBase<Data, Type>, 'style' | 'className' | 'label'> & {
+> = Omit<EdgeBase<Data, Type>, 'style' | 'className' | 'label' | 'ariaLabel'> & {
   class?: string | Record<string, boolean> | (string | Record<string, boolean>)[];
   className?: string;
   style?: Styles | StyleFunc<any>;
   label?: string | Component | VNode | null;
+  ariaLabel?: string | null;
   labelStyle?: Styles;
   labelShowBg?: boolean;
   labelBgStyle?: Styles;
   labelBgPadding?: [number, number];
   labelBgBorderRadius?: number;
   updatable?: boolean | 'source' | 'target';
+  focusable?: boolean;
+  domAttributes?: Record<string, unknown>;
 };
 
 export type GraphEdge<
@@ -408,6 +411,7 @@ export type EventHookTrigger<T> = {
   off: (fn: (param: T) => void) => void;
   trigger: (param: T) => void;
   clear: () => void;
+  hasListeners?: () => boolean;
 };
 
 export type VueFlowEmits<NodeType extends Node = Node, EdgeType extends Edge = Edge> = {

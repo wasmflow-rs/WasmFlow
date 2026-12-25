@@ -6,14 +6,16 @@
   "scripts": {
     "build:wasm": "node scripts/build-wasm.mjs",
     "build:wasm:dev": "node scripts/build-wasm.mjs --dev",
-    "build": "pnpm run build:wasm && pnpm --filter @wasmflow/system build && pnpm --filter @wasmflow/react build && pnpm --filter @wasmflow/svelte build && pnpm --filter @wasmflow/vue build && pnpm --filter @wasmflow/gallery build",
+    "build": "pnpm run build:wasm && pnpm --filter @wasmflow/system build && pnpm --filter @wasmflow/react build && pnpm --filter @wasmflow/svelte build && pnpm --filter @wasmflow/vue build && pnpm --filter @wasmflow/gallery build && pnpm --filter @wasmflow/svelte-gallery build && pnpm --filter @wasmflow/vue-gallery build",
     "test:rust": "cargo test --workspace --offline",
     "test:js": "pnpm --filter @wasmflow/system test && pnpm --filter @wasmflow/react test && pnpm --filter @wasmflow/svelte test && pnpm --filter @wasmflow/vue test",
     "test": "pnpm run test:rust && pnpm run test:js",
     "lint:rust": "cargo clippy --workspace --all-targets --all-features --offline -- -D warnings",
     "fmt:rust": "cargo fmt --all -- --check",
-    "typecheck": "pnpm --filter @wasmflow/system build && pnpm --filter @wasmflow/react typecheck && pnpm --filter @wasmflow/svelte typecheck && pnpm --filter @wasmflow/vue typecheck && pnpm --filter @wasmflow/gallery typecheck",
-    "dev": "pnpm --filter @wasmflow/gallery dev"
+    "typecheck": "pnpm --filter @wasmflow/system build && pnpm --filter @wasmflow/react typecheck && pnpm --filter @wasmflow/svelte typecheck && pnpm --filter @wasmflow/vue typecheck && pnpm --filter @wasmflow/gallery typecheck && pnpm --filter @wasmflow/svelte-gallery typecheck && pnpm --filter @wasmflow/vue-gallery typecheck",
+    "dev": "pnpm --filter @wasmflow/gallery dev",
+    "dev:svelte": "pnpm --filter @wasmflow/svelte-gallery dev",
+    "dev:vue": "pnpm --filter @wasmflow/vue-gallery dev"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.0",

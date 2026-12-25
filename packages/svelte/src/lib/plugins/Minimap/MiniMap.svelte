@@ -64,10 +64,18 @@
   $effect(() => {
     const el = svgEl;
     if (!el) return;
-    if (!controller) {
-      controller = new WasmMinimap(el, store.engine);
-    }
-    controller.update({
+    const instance = new WasmMinimap(el, store.engine);
+    controller = instance;
+    return () => {
+      instance.destroy();
+      if (controller === instance) {
+        controller = null;
+      }
+    };
+  });
+
+  $effect(() => {
+    controller?.update({
       pannable,
       zoomable,
       inversePan,
@@ -77,10 +85,6 @@
         store.viewport = vp;
       },
     });
-    return () => {
-      controller?.destroy();
-      controller = null;
-    };
   });
 </script>
 

@@ -56,11 +56,21 @@
 
   $effect(() => {
     const el = controlEl;
-    if (!el || !targetNodeId) return;
-    if (!resizer) {
-      resizer = new WasmResizer(el, store.engine);
-    }
-    resizer.update({
+    if (!el) return;
+    const instance = new WasmResizer(el, store.engine);
+    resizer = instance;
+    return () => {
+      instance.destroy();
+      if (resizer === instance) {
+        resizer = null;
+      }
+    };
+  });
+
+  $effect(() => {
+    const instance = resizer;
+    if (!instance || !targetNodeId) return;
+    instance.update({
       nodeId: targetNodeId,
       controlPosition: position,
       minWidth,
@@ -78,10 +88,6 @@
       onResize,
       onResizeEnd,
     });
-    return () => {
-      resizer?.destroy();
-      resizer = null;
-    };
   });
 </script>
 

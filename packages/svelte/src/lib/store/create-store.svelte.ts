@@ -9,6 +9,7 @@ import {
   getDimensions,
   getHandleBounds,
   getViewportForBounds,
+  handleParentExpand,
   infiniteExtent,
   NodeChangeset,
   PanOnScrollMode,
@@ -26,6 +27,7 @@ import {
   type NodeDragItem,
   type NodeOrigin,
   type Padding,
+  type ParentExpandChild,
   type Rect,
   type SelectionRect,
   type SetCenterOptions,
@@ -50,7 +52,12 @@ import type {
   NodeTypes,
   OnSelectionChange,
 } from '../types/index.js';
-import { addEdge as addEdgeUtil, toEngineEdge, toEngineNode } from '../utils/index.js';
+import {
+  addEdge as addEdgeUtil,
+  sanitizeJsonObject,
+  toEngineEdge,
+  toEngineNode,
+} from '../utils/index.js';
 import type { InternalNodeUpdate, MeasurementBatchItem, SvelteFlowStore } from './types.js';
 
 let storeCounter = 0;
@@ -77,11 +84,19 @@ function mergeNodeResults<NodeType extends Node>(
   const prevById = new Map<string, NodeType>();
   for (const n of prevNodes) prevById.set(n.id, n);
   const addedOrReplaced = new Map<string, Partial<NodeType>>();
+  const dataChangesById = new Map<string, Array<{ data: Record<string, unknown>; replace: boolean }>>();
   for (const c of changes) {
     if (c.type === 'add' || c.type === 'replace') {
       addedOrReplaced.set(c.id, c.item as NodeType);
     } else if (c.type === 'update') {
       addedOrReplaced.set(c.id, { ...(addedOrReplaced.get(c.id) ?? {}), ...(c.item as Partial<NodeType>) });
+    } else if (c.type === 'data') {
+      const list = dataChangesById.get(c.id) ?? [];
+      list.push({
+        data: (c.data as Record<string, unknown>) ?? {},
+        replace: Boolean(c.replace),
+      });
+      dataChangesById.set(c.id, list);
     }
   }
   return applied.map((base) => {
@@ -89,7 +104,20 @@ function mergeNodeResults<NodeType extends Node>(
     const patch = addedOrReplaced.get(base.id);
     const merged: Record<string, unknown> = { ...(prev ?? {}), ...base, ...(patch ?? {}) };
     merged.position = base.position;
-    merged.data = base.data;
+    const dChanges = dataChangesById.get(base.id);
+    if (dChanges && dChanges.length > 0) {
+      let nextData: Record<string, unknown> = { ...((prev?.data as Record<string, unknown> | undefined) ?? {}) };
+      for (const dc of dChanges) {
+        nextData = dc.replace ? { ...dc.data } : { ...nextData, ...dc.data };
+      }
+      merged.data = nextData;
+    } else if (patch && 'data' in patch) {
+      merged.data = patch.data;
+    } else if (prev) {
+      merged.data = prev.data;
+    } else {
+      merged.data = base.data;
+    }
     if (base.measured) merged.measured = base.measured;
     if (base.selected !== undefined) merged.selected = base.selected;
     if (base.dragging !== undefined) merged.dragging = base.dragging;
@@ -107,18 +135,39 @@ function mergeEdgeResults<EdgeType extends Edge>(
   const prevById = new Map<string, EdgeType>();
   for (const e of prevEdges) prevById.set(e.id, e);
   const addedOrReplaced = new Map<string, Partial<EdgeType>>();
+  const dataChangesById = new Map<string, Array<{ data: Record<string, unknown>; replace: boolean }>>();
   for (const c of changes) {
     if (c.type === 'add' || c.type === 'replace') {
       addedOrReplaced.set(c.id, c.item as EdgeType);
     } else if (c.type === 'update') {
       addedOrReplaced.set(c.id, { ...(addedOrReplaced.get(c.id) ?? {}), ...(c.item as Partial<EdgeType>) });
+    } else if (c.type === 'data') {
+      const list = dataChangesById.get(c.id) ?? [];
+      list.push({
+        data: (c.data as Record<string, unknown>) ?? {},
+        replace: Boolean(c.replace),
+      });
+      dataChangesById.set(c.id, list);
     }
   }
   return applied.map((base) => {
     const prev = prevById.get(base.id);
     const patch = addedOrReplaced.get(base.id);
     const merged: Record<string, unknown> = { ...(prev ?? {}), ...base, ...(patch ?? {}) };
-    if (base.data !== undefined) merged.data = base.data;
+    const dChanges = dataChangesById.get(base.id);
+    if (dChanges && dChanges.length > 0) {
+      let nextData: Record<string, unknown> = { ...((prev?.data as Record<string, unknown> | undefined) ?? {}) };
+      for (const dc of dChanges) {
+        nextData = dc.replace ? { ...dc.data } : { ...nextData, ...dc.data };
+      }
+      merged.data = nextData;
+    } else if (patch && 'data' in patch) {
+      merged.data = patch.data;
+    } else if (prev && prev.data !== undefined) {
+      merged.data = prev.data;
+    } else if (base.data !== undefined) {
+      merged.data = base.data;
+    }
     if (base.selected !== undefined) merged.selected = base.selected;
     if (patch && 'label' in patch) merged.label = patch.label;
     else if (prev && prev.label !== undefined) merged.label = prev.label;
@@ -131,8 +180,14 @@ function sanitizeNodeChange<NodeType extends Node>(change: NodeChangeFor<NodeTyp
     return { ...change, item: toEngineNode(change.item as NodeType) };
   }
   if (change.type === 'update') {
-    const { style: _s, class: _c, domAttributes: _d, ariaRole: _a, ...rest } = change.item as NodeType;
-    return { ...change, item: rest };
+    const { style: _s, class: _c, domAttributes: _d, ariaRole: _a, data, ...rest } = change.item as NodeType;
+    return {
+      ...change,
+      item: data !== undefined ? { ...rest, data: sanitizeJsonObject(data) ?? {} } : rest,
+    };
+  }
+  if (change.type === 'data') {
+    return { ...change, data: sanitizeJsonObject(change.data as Record<string, unknown>) ?? {} };
   }
   return change;
 }
@@ -142,8 +197,14 @@ function sanitizeEdgeChange<EdgeType extends Edge>(change: EdgeChangeFor<EdgeTyp
     return { ...change, item: toEngineEdge(change.item as EdgeType) };
   }
   if (change.type === 'update') {
-    const { style: _s, class: _c, domAttributes: _d, ariaRole: _a, ...rest } = change.item as EdgeType;
-    return { ...change, item: rest };
+    const { style: _s, class: _c, domAttributes: _d, ariaRole: _a, data, ...rest } = change.item as EdgeType;
+    return {
+      ...change,
+      item: data !== undefined ? { ...rest, data: sanitizeJsonObject(data) } : rest,
+    };
+  }
+  if (change.type === 'data') {
+    return { ...change, data: sanitizeJsonObject(change.data as Record<string, unknown>) ?? {} };
   }
   return change;
 }
@@ -394,6 +455,8 @@ export function createSvelteFlowStore<
     return true;
   }
 
+  let inParentExpand = false;
+
   function queueNodeChanges(changes: NodeChangeFor<NodeType>[]) {
     if (!changes.length || destroyed) return;
     const changeset = new NodeChangeset(changes as never);
@@ -406,6 +469,55 @@ export function createSvelteFlowStore<
     );
     const nextNodes = mergeNodeResults(nodes, applied, remaining);
     setNodes(nextNodes);
+
+    if (!inParentExpand) {
+      const expandChildren: ParentExpandChild[] = [];
+      const seen = new Set<string>();
+      for (const c of remaining) {
+        if (c.type !== 'position' && c.type !== 'dimensions') continue;
+        if (seen.has(c.id)) continue;
+        const internal = nodeLookup.get(c.id);
+        if (!internal || !internal.expandParent || !internal.parentId) continue;
+        seen.add(c.id);
+        expandChildren.push({
+          id: internal.id,
+          parentId: internal.parentId,
+          rect: {
+            x: internal.internals.positionAbsolute.x,
+            y: internal.internals.positionAbsolute.y,
+            width: internal.measured?.width ?? internal.width ?? 0,
+            height: internal.measured?.height ?? internal.height ?? 0,
+          },
+        });
+      }
+      if (expandChildren.length > 0) {
+        const parentLookup = new Map<string, Map<string, InternalNode<NodeType>>>();
+        for (const n of internalNodes) {
+          if (n.parentId) {
+            let children = parentLookup.get(n.parentId);
+            if (!children) {
+              children = new Map();
+              parentLookup.set(n.parentId, children);
+            }
+            children.set(n.id, n);
+          }
+        }
+        const expandChanges = handleParentExpand(
+          expandChildren,
+          nodeLookup as never,
+          parentLookup as never,
+          nodeOrigin,
+        );
+        if (expandChanges.length > 0) {
+          inParentExpand = true;
+          try {
+            queueNodeChanges(expandChanges as NodeChangeFor<NodeType>[]);
+          } finally {
+            inParentExpand = false;
+          }
+        }
+      }
+    }
   }
 
   function queueEdgeChanges(changes: EdgeChangeFor<EdgeType>[]) {

@@ -1,6 +1,7 @@
 import { isInputDOMNode } from '@wasmflow/system';
 import {
   computed,
+  isRef,
   nextTick,
   onScopeDispose,
   shallowRef,
@@ -110,6 +111,18 @@ function createKeyPredicate(
   };
 }
 
+function resolveKeyFilter(
+  filter: MaybeRefOrGetter<KeyFilter | boolean | null>,
+): KeyFilter | boolean | null {
+  if (isRef(filter)) {
+    return filter.value;
+  }
+  if (typeof filter === 'function' && filter.length === 0) {
+    return (filter as () => KeyFilter | boolean | null)();
+  }
+  return filter as KeyFilter | boolean | null;
+}
+
 /**
  * Pure native DOM key press tracker (zero `@vueuse/core`).
  */
@@ -118,7 +131,7 @@ export function useKeyPress(
   options?: UseKeyPressOptions,
 ): ShallowRef<boolean> {
   const target = computed(() => toValue(options?.target) ?? defaultDoc);
-  const isPressed = shallowRef(toValue(keyFilter) === true);
+  const isPressed = shallowRef(resolveKeyFilter(keyFilter) === true);
 
   let modifierPressed = false;
   let isPressedAgain = false;
@@ -130,7 +143,7 @@ export function useKeyPress(
     modifierPressed = false;
     pressedKeys.clear();
     keysByCode.clear();
-    isPressed.value = toValue(keyFilter) === true;
+    isPressed.value = resolveKeyFilter(keyFilter) === true;
   };
 
   const createKeyFilterFn = (filter: KeyFilter | boolean | null): ((event: KeyboardEvent) => boolean) => {
@@ -151,10 +164,10 @@ export function useKeyPress(
     return filter;
   };
 
-  let currentFilter = createKeyFilterFn(toValue(keyFilter));
+  let currentFilter = createKeyFilterFn(resolveKeyFilter(keyFilter));
 
   watch(
-    () => toValue(keyFilter),
+    () => resolveKeyFilter(keyFilter),
     (nextKeyFilter, previousKeyFilter) => {
       if (typeof previousKeyFilter === 'boolean' && typeof nextKeyFilter !== 'boolean') {
         reset();
@@ -166,7 +179,7 @@ export function useKeyPress(
 
   const releaseStaleModifiers = (event: ModifierKeyState) => {
     const released = releaseStaleModifierKeys(pressedKeys, event);
-    const filter = toValue(keyFilter);
+    const filter = resolveKeyFilter(keyFilter);
     const isKeyCodeFilter = typeof filter === 'string' || Array.isArray(filter);
     const isReleased = released || (isKeyCodeFilter && isReleasedKeyCode(filter, event));
 

@@ -83,18 +83,30 @@
     }
   });
 
-  // Attach zero-D3 WasmDrag controller
+  // Lifecycle: create WasmDrag once per draggable node element (never destroy mid-drag on reactive updates)
   $effect(() => {
     const el = nodeEl;
     if (!el || !isDraggable || isHidden) {
-      dragInstance?.destroy();
-      dragInstance = null;
       return;
     }
-    if (!dragInstance) {
-      dragInstance = new WasmDrag(el, store.engine);
+    const instance = new WasmDrag(el, store.engine);
+    dragInstance = instance;
+    return () => {
+      instance.destroy();
+      if (dragInstance === instance) {
+        dragInstance = null;
+      }
+    };
+  });
+
+  // Options sync: keep WasmDrag updated without tearing down active pointer listeners
+  $effect(() => {
+    const el = nodeEl;
+    const instance = dragInstance;
+    if (!el || !instance || !isDraggable || isHidden) {
+      return;
     }
-    dragInstance.update({
+    instance.update({
       nodeId: id,
       noDragClassName: store.noDragClass,
       handleSelector: node?.dragHandle,
@@ -119,7 +131,7 @@
         const draggedNodes = dragItems
           .map((d) => store.nodeLookup.get(d.id)?.internals.userNode)
           .filter((n): n is NonNullable<typeof n> => Boolean(n));
-        const primary = node;
+        const primary = store.nodeLookup.get(id)?.internals.userNode;
         if (!primary) return;
         if (phase === 'start') {
           store.dragging = true;
@@ -133,10 +145,6 @@
       },
       onError: store.onflowerror,
     });
-    return () => {
-      dragInstance?.destroy();
-      dragInstance = null;
-    };
   });
 
   function handleClick(event: MouseEvent) {
@@ -212,6 +220,7 @@
         dragging: isDragging,
         parent: internalNode?.internals.isParent,
       },
+      isDraggable ? store.noPanClass : undefined,
       node.class,
       node.className,
     ]}

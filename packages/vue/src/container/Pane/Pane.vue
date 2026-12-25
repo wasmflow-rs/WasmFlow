@@ -77,6 +77,7 @@ function onPointerDown(event: PointerEvent) {
   if (!rect) {
     return;
   }
+  event.stopImmediatePropagation();
   const pos = getEventPosition(event, rect);
   startPos.value = pos;
   userSelectionActive.value = true;

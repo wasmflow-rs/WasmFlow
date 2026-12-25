@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 const rootDir = resolve(import.meta.dirname, '..');
 const isDev = process.argv.includes('--dev');
@@ -31,6 +32,18 @@ function findWasmBindgen() {
   );
 }
 
+function findWasmOpt() {
+  const which = spawnSync('which', ['wasm-opt'], { encoding: 'utf8' });
+  if (which.status === 0) {
+    const found = which.stdout.trim();
+    if (found && existsSync(found)) {
+      return found;
+    }
+  }
+
+  return null;
+}
+
 function findCargo() {
   if (process.env.CARGO && existsSync(process.env.CARGO)) {
     return process.env.CARGO;
@@ -51,7 +64,9 @@ const cargoEnv = existsSync(rustupBinDir)
   : process.env;
 
 const cargoArgs = ['build', '-p', 'wasmflow-wasm', '--target', 'wasm32-unknown-unknown', '--offline'];
-if (!isDev) {
+if (isDev) {
+  cargoArgs.push('--features', 'debug');
+} else {
   cargoArgs.push('--release');
 }
 
@@ -88,4 +103,28 @@ if (bindgenResult.status !== 0) {
   process.exit(bindgenResult.status ?? 1);
 }
 
+const outWasmPath = resolve(outDir, 'wasmflow_wasm_bg.wasm');
+const wasmOpt = isDev ? null : findWasmOpt();
+if (wasmOpt) {
+  const optTempPath = `${outWasmPath}.opt.tmp`;
+  const optArgs = ['-Oz', outWasmPath, '-o', optTempPath];
+  console.log(`[build-wasm] Running: ${wasmOpt} ${optArgs.join(' ')}`);
+  const optResult = spawnSync(wasmOpt, optArgs, { cwd: rootDir, stdio: 'inherit' });
+  if (optResult.status !== 0) {
+    rmSync(optTempPath, { force: true });
+    process.exit(optResult.status ?? 1);
+  }
+  renameSync(optTempPath, outWasmPath);
+} else if (!isDev) {
+  console.log('[build-wasm] wasm-opt not found on PATH; skipping extra -Oz pass');
+}
+
+const wasmBytes = readFileSync(outWasmPath);
+const gzippedBytes = gzipSync(wasmBytes);
+const rawKb = (wasmBytes.length / 1024).toFixed(1);
+const gzipKb = (gzippedBytes.length / 1024).toFixed(1);
+
 console.log(`[build-wasm] Generated JS/WASM bindings in ${outDir}`);
+console.log(
+  `[build-wasm] Size: ${rawKb} KB raw (${wasmBytes.length} bytes) / ${gzipKb} KB gzipped (${gzippedBytes.length} bytes)`,
+);

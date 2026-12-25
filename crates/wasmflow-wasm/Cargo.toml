@@ -12,8 +12,12 @@ crate-type = ["cdylib", "rlib"]
 [lints]
 workspace = true
 
+[features]
+default = []
+debug = ["dep:console_error_panic_hook"]
+
 [dependencies]
-console_error_panic_hook.workspace = true
+console_error_panic_hook = { workspace = true, optional = true }
 js-sys.workspace = true
 serde.workspace = true
 serde-wasm-bindgen.workspace = true

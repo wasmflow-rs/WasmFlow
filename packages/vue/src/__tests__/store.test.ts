@@ -211,4 +211,33 @@ describe('@wasmflow/vue store lifecycle & WASM engine', () => {
 
     instance.destroy();
   });
+
+  it('preserves functions and Symbols in node/edge data and labels across WASM crossings', () => {
+    const onColorChange = vi.fn();
+    const sym = Symbol('vnode-marker');
+    const { state, instance } = createVueFlowStore<Node, Edge>({
+      nodes: [
+        { id: '1', position: { x: 0, y: 0 }, data: { color: '#ff0073', onChange: onColorChange, sym } },
+        { id: '2', position: { x: 100, y: 0 }, data: { label: 'Target' } },
+      ],
+      edges: [
+        { id: 'e1-2', source: '1', target: '2', data: { onClick: onColorChange }, label: 'ok' },
+      ],
+    });
+
+    expect(state.nodes[0].data.onChange).toBe(onColorChange);
+    expect(state.nodes[0].data.sym).toBe(sym);
+    expect(instance.getInternalNode('1')?.data.onChange).toBe(onColorChange);
+    expect(state.edges[0].data?.onClick).toBe(onColorChange);
+
+    instance.updateNodeData('1', { color: '#00ff00' });
+    expect(state.nodes[0].data.color).toBe('#00ff00');
+    expect(state.nodes[0].data.onChange).toBe(onColorChange);
+
+    instance.updateEdgeData('e1-2', { tag: 'updated' });
+    expect(state.edges[0].data?.tag).toBe('updated');
+    expect(state.edges[0].data?.onClick).toBe(onColorChange);
+
+    instance.destroy();
+  });
 });
