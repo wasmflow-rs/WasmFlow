@@ -16,8 +16,8 @@
     "@astrojs/svelte": "^8.1.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
-    "@wasmflow/react": "file:../../packages/react",
-    "@wasmflow/svelte": "file:../../packages/svelte",
+    "@wasmflow/react": "workspace:*",
+    "@wasmflow/svelte": "workspace:*",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "svelte": "^5.30.0"

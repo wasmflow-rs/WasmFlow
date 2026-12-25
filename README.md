@@ -14,7 +14,7 @@ flowchart LR
   React --> Gallery["examples/gallery (69 React demos)"]
   Svelte --> SvelteGallery["examples/svelte-gallery (31 Svelte demos)"]
   Vue --> VueGallery["examples/vue-gallery (37 Vue demos)"]
-  React --> Astro["examples/astro-example (Astro template)"]
+  React --> Astro["examples/astro-example (Astro example)"]
   Svelte --> Astro
 ```
 
@@ -32,12 +32,14 @@ flowchart LR
 - **`examples/gallery`**: Vite + React interactive gallery with **69** ported upstream React demos, search/category filtering, hash deep-linking, light/dark toggle, and spatial-grid stress benchmarks.
 - **`examples/svelte-gallery`**: Vite + Svelte 5 interactive gallery with **31** ported upstream Svelte demos.
 - **`examples/vue-gallery`**: Vite + Vue 3 interactive gallery with **37** ported upstream Vue demos.
-- **`examples/astro-example`**: Standalone Astro integration template demonstrating `@wasmflow/react` and `@wasmflow/svelte` with client hydration and `initWasm()` (excluded from `pnpm-workspace.yaml` as a standalone reference template).
+- **`examples/astro-example`**: Astro integration example in the pnpm workspace demonstrating `@wasmflow/react` and `@wasmflow/svelte` with client hydration (`client:load`) and `initWasm()`, verified with `astro build` and Playwright island hydration E2E tests.
 
 ### Verified Metrics
 
-- **Automated tests**: **411** passing (46 Rust + 58 `@wasmflow/system` + 194 `@wasmflow/react` + 49 `@wasmflow/svelte` + 64 `@wasmflow/vue`)
-- **Compiled WASM binary size**: `716.8 KiB` raw (`734,036` bytes) / `226.3 KiB` gzipped (`231,748` bytes) — down 47.6% raw / 24.8% gzipped from `1,367.6 KiB` / `300.9 KiB`
+- **Automated tests**: **413** unit/integration tests passing (46 Rust + 60 `@wasmflow/system` + 194 `@wasmflow/react` + 49 `@wasmflow/svelte` + 64 `@wasmflow/vue`) + **21** real-Chromium Playwright E2E tests (`react`, `svelte`, `vue`, `astro`)
+- **Compiled WASM binary size**: `648.5 KiB` raw (`664,078` bytes) / `256.2 KiB` gzipped (`262,370` bytes) — down `52.6%` raw from initial `1,367.6 KiB` (`1,400,467` bytes) and down `9.5%` raw from `716.8 KiB` (`734,036` bytes) via `strip = "debuginfo"` + Binaryen `wasm-opt -Oz`; `wasmflow_wasm.js` glue shrunk `32.8%` from `110.5 KiB` (`113,170` bytes) to `74.3 KiB` (`76,085` bytes)
+- **WASM store & connection delegation**: `@wasmflow/system`'s `adoptUserNodes`, `updateAbsolutePositions`, `getConnectionLookupKey`, and `getConnectionStatus` delegate to Rust/WASM (`computeAdoptedInternals`, `computeAbsolutePositions`, and connection helpers) once initialized
+- **Benchmarks**: Native Rust (`wasmflow-core --release`) and Node WASM vs pure-JS baseline numbers for 1k / 5k / 10k nodes are documented in [benchmarks/README.md](benchmarks/README.md)
 
 ## Prerequisites
 
@@ -53,8 +55,13 @@ flowchart LR
 | `pnpm run build:wasm` | Build release `wasmflow-wasm` (`wasm32-unknown-unknown`) and generate `packages/system/pkg/` via `wasm-bindgen` |
 | `pnpm run build:wasm:dev` | Build debug `wasmflow-wasm` and generate `packages/system/pkg/` |
 | `pnpm run build` | Build WASM, `@wasmflow/system`, `@wasmflow/react`, `@wasmflow/svelte`, `@wasmflow/vue`, and all 3 Vite galleries |
+| `pnpm run build:astro` | Build the Astro example (`examples/astro-example`) with telemetry disabled |
 | `pnpm run typecheck` | Build `@wasmflow/system` and typecheck all framework packages and galleries |
 | `pnpm run test` | Run Rust workspace tests (`cargo test --workspace --offline`) and Vitest suites across all 4 JS packages |
+| `pnpm run test:e2e` | Run Playwright E2E tests in Chromium across React, Svelte, Vue, and Astro (`ASTRO_TELEMETRY_DISABLED=1`) |
+| `pnpm run verify:packages` | Verify npm pack tarballs, manifest refs, flat CSS invariants, and Rust crate file lists |
+| `pnpm run bench` | Run Node WASM vs pure-JS benchmarks (`benchmarks/bench.mjs`; see [benchmarks/README.md](benchmarks/README.md)) |
+| `pnpm run bench:rust` | Run native Rust core benchmarks (`cargo run --release --offline -p wasmflow-core --example bench`) |
 | `pnpm run dev` | Start the React gallery dev server (`examples/gallery`, 69 demos) |
 | `pnpm run dev:svelte` | Start the Svelte 5 gallery dev server (`examples/svelte-gallery`, 31 demos) |
 | `pnpm run dev:vue` | Start the Vue 3 gallery dev server (`examples/vue-gallery`, 37 demos) |

@@ -1,12 +1,13 @@
 //! Stateless `wasm-bindgen` exports mirroring `@xyflow/system` utility functions.
 
 use crate::{from_js, from_js_opt, to_js};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
 use wasmflow_core::{
-    add_edge_checked, apply_edge_changes, apply_node_changes, box_to_rect, calc_auto_pan,
-    clamp_position, clamp_position_to_parent, create_marker_ids,
+    add_edge_checked, adopt_user_nodes, apply_edge_changes, apply_node_changes, box_to_rect,
+    calc_auto_pan, clamp_position, clamp_position_to_parent, create_marker_ids,
     evaluate_absolute_position_in_slice, get_bezier_edge_center, get_bezier_path,
     get_bounds_of_boxes, get_bounds_of_rects, get_connected_edges, get_connection_lookup_key,
     get_connection_status, get_control_direction, get_dimensions_after_resize, get_edge_center,
@@ -18,11 +19,12 @@ use wasmflow_core::{
     get_viewport_for_bounds, handle_expand_parent_from_slices, is_edge_visible,
     is_rect_fully_overlapped, node_has_dimensions, node_to_box, node_to_rect,
     point_to_renderer_point, reconnect_edge_checked, rect_to_box, renderer_point_to_point,
-    snap_position, Align, Box2D, Connection, ConnectionMode, ControlPosition, CoordinateExtent,
-    Diagnostic, Dimensions, Edge, EdgeChange, EdgeMarkerType, EdgePosition, EdgeToolbarAlignX,
-    EdgeToolbarAlignY, HandleBounds, HandleType, InternalNode, Node, NodeChange, NodeOrigin,
-    Padding, ParentExpandChild, Position, Rect, ResizeBoundaries, ResizeStartValues,
-    SmoothStepParams, SnapGrid, Transform, Viewport, XYPosition, ZIndexMode,
+    snap_position, update_absolute_positions, AdoptOptions, Align, Box2D, Connection,
+    ConnectionMode, ControlPosition, CoordinateExtent, Diagnostic, Dimensions, Edge, EdgeChange,
+    EdgeMarkerType, EdgePosition, EdgeToolbarAlignX, EdgeToolbarAlignY, FlowStore, HandleBounds,
+    HandleType, InternalNode, Node, NodeChange, NodeHandleBounds, NodeOrigin, Padding,
+    ParentExpandChild, Position, Rect, ResizeBoundaries, ResizeStartValues, SmoothStepParams,
+    SnapGrid, Transform, Viewport, XYPosition, ZIndexMode, INFINITE_EXTENT,
 };
 
 #[derive(Serialize)]
@@ -769,4 +771,148 @@ pub fn js_is_edge_visible(
     let tgt: InternalNode = from_js(target_node)?;
     let tr: Transform = from_js(transform)?;
     Ok(is_edge_visible(&src, &tgt, width, height, tr))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct JsAdoptOptions {
+    node_origin: Option<NodeOrigin>,
+    node_extent: Option<CoordinateExtent>,
+    elevate_nodes_on_select: Option<bool>,
+    z_index_mode: Option<ZIndexMode>,
+}
+
+fn to_adopt_options(opts: Option<JsAdoptOptions>) -> AdoptOptions {
+    let opts = opts.unwrap_or_default();
+    AdoptOptions {
+        node_origin: opts.node_origin.unwrap_or([0.0, 0.0]),
+        node_extent: opts.node_extent.unwrap_or(INFINITE_EXTENT),
+        elevate_nodes_on_select: opts.elevate_nodes_on_select.unwrap_or(true),
+        z_index_mode: opts.z_index_mode.unwrap_or_default(),
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AdoptedInternalEntry {
+    id: String,
+    position_absolute: XYPosition,
+    z: f64,
+    is_parent: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    root_parent_index: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    handle_bounds: Option<NodeHandleBounds>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AdoptedInternalsResult {
+    nodes_initialized: bool,
+    has_selected_nodes: bool,
+    entries: Vec<AdoptedInternalEntry>,
+    parent_children: HashMap<String, Vec<String>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ComputedAbsolutePosition {
+    x: f64,
+    y: f64,
+    z: f64,
+    is_parent: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    root_parent_index: Option<i64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ComputedAbsolutePositionsResult {
+    positions: HashMap<String, ComputedAbsolutePosition>,
+    parent_children: HashMap<String, Vec<String>>,
+}
+
+/// Adopts user nodes using [`adopt_user_nodes`] and returns computed internals and parent-child topology.
+#[wasm_bindgen(js_name = computeAdoptedInternals)]
+pub fn js_compute_adopted_internals(nodes: JsValue, options: JsValue) -> Result<JsValue, JsValue> {
+    let node_list: Vec<Node> = from_js(nodes)?;
+    let opts: Option<JsAdoptOptions> = from_js_opt(options)?;
+    let adopt_opts = to_adopt_options(opts);
+
+    let mut store = FlowStore::new();
+    let res = adopt_user_nodes(
+        &node_list,
+        &mut store.node_lookup,
+        &mut store.parent_lookup,
+        adopt_opts,
+    );
+
+    let entries = store
+        .node_lookup
+        .into_iter()
+        .map(|(id, internal)| AdoptedInternalEntry {
+            id,
+            position_absolute: internal.internals.position_absolute,
+            z: internal.internals.z,
+            is_parent: internal.internals.is_parent,
+            root_parent_index: internal.internals.root_parent_index,
+            handle_bounds: internal.internals.handle_bounds,
+        })
+        .collect();
+
+    let parent_children = store
+        .parent_lookup
+        .into_iter()
+        .map(|(parent_id, children)| (parent_id, children.into_iter().collect()))
+        .collect();
+
+    to_js(&AdoptedInternalsResult {
+        nodes_initialized: res.nodes_initialized,
+        has_selected_nodes: res.has_selected_nodes,
+        entries,
+        parent_children,
+    })
+}
+
+/// Recomputes absolute positions, z-indices, and parent flags using [`update_absolute_positions`].
+#[wasm_bindgen(js_name = computeAbsolutePositions)]
+pub fn js_compute_absolute_positions(nodes: JsValue, options: JsValue) -> Result<JsValue, JsValue> {
+    let internal_nodes: Vec<InternalNode> = from_js(nodes)?;
+    let opts: Option<JsAdoptOptions> = from_js_opt(options)?;
+    let adopt_opts = to_adopt_options(opts);
+
+    let mut store = FlowStore::new();
+    for node in internal_nodes {
+        store.node_lookup.insert(node.node.id.clone(), node);
+    }
+
+    update_absolute_positions(&mut store.node_lookup, &mut store.parent_lookup, adopt_opts);
+
+    let positions = store
+        .node_lookup
+        .into_iter()
+        .map(|(id, internal)| {
+            (
+                id,
+                ComputedAbsolutePosition {
+                    x: internal.internals.position_absolute.x,
+                    y: internal.internals.position_absolute.y,
+                    z: internal.internals.z,
+                    is_parent: internal.internals.is_parent,
+                    root_parent_index: internal.internals.root_parent_index,
+                },
+            )
+        })
+        .collect();
+
+    let parent_children = store
+        .parent_lookup
+        .into_iter()
+        .map(|(parent_id, children)| (parent_id, children.into_iter().collect()))
+        .collect();
+
+    to_js(&ComputedAbsolutePositionsResult {
+        positions,
+        parent_children,
+    })
 }

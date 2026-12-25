@@ -2,6 +2,30 @@
   "name": "@wasmflow/vue",
   "version": "0.1.0",
   "description": "Full-parity Vue 3 bindings for WasmFlow backed by Rust/WASM",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wasmflow/wasmflow.git",
+    "directory": "packages/vue"
+  },
+  "homepage": "https://github.com/wasmflow/wasmflow#readme",
+  "bugs": {
+    "url": "https://github.com/wasmflow/wasmflow/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "wasmflow",
+    "vue",
+    "vue3",
+    "wasm",
+    "rust",
+    "flow",
+    "graph",
+    "node-editor",
+    "diagram"
+  ],
   "type": "module",
   "main": "./dist/index.mjs",
   "module": "./dist/index.mjs",

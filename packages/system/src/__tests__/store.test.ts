@@ -129,6 +129,33 @@ describe('adoptUserNodes', () => {
     expect(nodeLookup.get('p')?.measured.width).toBeUndefined();
     expect(res.nodesInitialized).toBe(false);
   });
+
+  it('assigns rootParentIndex and elevated z-index in zIndexMode auto for out-of-order subflows', () => {
+    const nodes: NodeBase[] = [
+      { id: 'c1', data: {}, position: { x: 10, y: 20 }, parentId: 'p1', measured: { width: 40, height: 20 } },
+      { id: 'p1', data: {}, position: { x: 100, y: 100 }, measured: { width: 200, height: 200 } },
+      { id: 'p2', data: {}, position: { x: 400, y: 100 }, measured: { width: 200, height: 200 } },
+      { id: 'c2', data: {}, position: { x: 5, y: 5 }, parentId: 'p2', measured: { width: 40, height: 20 } },
+    ];
+    const nodeLookup = setup(nodes, { zIndexMode: 'auto' });
+
+    const p1 = nodeLookup.get('p1')!;
+    const c1 = nodeLookup.get('c1')!;
+    const p2 = nodeLookup.get('p2')!;
+    const c2 = nodeLookup.get('c2')!;
+
+    expect(p1.internals.isParent).toBe(true);
+    expect(p1.internals.rootParentIndex).toBe(1);
+    expect(p1.internals.z).toBe(10);
+    expect(c1.internals.positionAbsolute).toEqual({ x: 110, y: 120 });
+    expect(c1.internals.z).toBe(11);
+
+    expect(p2.internals.isParent).toBe(true);
+    expect(p2.internals.rootParentIndex).toBe(2);
+    expect(p2.internals.z).toBe(20);
+    expect(c2.internals.positionAbsolute).toEqual({ x: 405, y: 105 });
+    expect(c2.internals.z).toBe(21);
+  });
 });
 
 describe('updateNodeInternals', () => {

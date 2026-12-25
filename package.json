@@ -15,9 +15,15 @@
     "typecheck": "pnpm --filter @wasmflow/system build && pnpm --filter @wasmflow/react typecheck && pnpm --filter @wasmflow/svelte typecheck && pnpm --filter @wasmflow/vue typecheck && pnpm --filter @wasmflow/gallery typecheck && pnpm --filter @wasmflow/svelte-gallery typecheck && pnpm --filter @wasmflow/vue-gallery typecheck",
     "dev": "pnpm --filter @wasmflow/gallery dev",
     "dev:svelte": "pnpm --filter @wasmflow/svelte-gallery dev",
-    "dev:vue": "pnpm --filter @wasmflow/vue-gallery dev"
+    "dev:vue": "pnpm --filter @wasmflow/vue-gallery dev",
+    "build:astro": "ASTRO_TELEMETRY_DISABLED=1 pnpm --filter wasmflow-astro-example build",
+    "verify:packages": "node scripts/verify-packages.mjs",
+    "test:e2e": "ASTRO_TELEMETRY_DISABLED=1 playwright test",
+    "bench": "node benchmarks/bench.mjs",
+    "bench:rust": "cargo run --release --offline -p wasmflow-core --example bench"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@testing-library/react": "^16.3.0",
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.0",

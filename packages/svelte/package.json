@@ -2,6 +2,30 @@
   "name": "@wasmflow/svelte",
   "version": "0.1.0",
   "description": "Full-parity Svelte 5 bindings for WasmFlow backed by Rust/WASM",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wasmflow/wasmflow.git",
+    "directory": "packages/svelte"
+  },
+  "homepage": "https://github.com/wasmflow/wasmflow#readme",
+  "bugs": {
+    "url": "https://github.com/wasmflow/wasmflow/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "wasmflow",
+    "svelte",
+    "svelte5",
+    "wasm",
+    "rust",
+    "flow",
+    "graph",
+    "node-editor",
+    "diagram"
+  ],
   "type": "module",
   "svelte": "./dist/index.js",
   "types": "./dist/index.d.ts",

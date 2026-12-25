@@ -1,6 +1,16 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { ConnectionLookup, EdgeBase, EdgeLookup } from '../types';
-import { areConnectionMapsEqual, handleConnectionChange, updateConnectionLookup } from '../index';
+import {
+  areConnectionMapsEqual,
+  getConnectionLookupKey,
+  getConnectionStatus,
+  handleConnectionChange,
+  initWasmSync,
+  isWasmInitialized,
+  updateConnectionLookup,
+} from '../index';
 
 const edge = (id: string, target: string): EdgeBase => ({
   id,
@@ -104,5 +114,24 @@ describe('connection lookup snapshots', () => {
     ]);
     expect([...connections.get('b')!.values()][0].edgeId).toBe('second');
     expect([...connections.get('c')!.values()][0].edgeId).toBe('first');
+  });
+
+  it('delegates lookup keys and connection status to WASM once initialized', () => {
+    expect(getConnectionLookupKey('n1')).toBe('n1');
+    expect(getConnectionLookupKey('n1', 'source')).toBe('n1-source');
+    expect(getConnectionLookupKey('n1', 'target', 'h1')).toBe('n1-target-h1');
+    expect(getConnectionStatus(true)).toBe('valid');
+    expect(getConnectionStatus(false)).toBe('invalid');
+    expect(getConnectionStatus(null)).toBeNull();
+
+    initWasmSync(readFileSync(resolve(import.meta.dirname, '../../pkg/wasmflow_wasm_bg.wasm')));
+    expect(isWasmInitialized()).toBe(true);
+
+    expect(getConnectionLookupKey('n1')).toBe('n1');
+    expect(getConnectionLookupKey('n1', 'source')).toBe('n1-source');
+    expect(getConnectionLookupKey('n1', 'target', 'h1')).toBe('n1-target-h1');
+    expect(getConnectionStatus(true)).toBe('valid');
+    expect(getConnectionStatus(false)).toBe('invalid');
+    expect(getConnectionStatus(null)).toBeNull();
   });
 });

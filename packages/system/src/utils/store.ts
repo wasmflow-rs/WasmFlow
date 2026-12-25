@@ -5,7 +5,6 @@ import type {
   DimensionChange,
   EdgeBase,
   EdgeLookup,
-  HandleBounds,
   InternalNodeBase,
   InternalNodeUpdate,
   NodeBase,
@@ -21,20 +20,46 @@ import type {
   XYPosition,
   ZIndexMode,
 } from '../types';
+import { getWasm } from '../wasm';
 import { infiniteExtent } from './constants';
 import { getDimensions, getHandleBounds } from './dom';
 import {
   clampPosition,
-  clampPositionToParent,
   getNodeDimensions,
   isCoordinateExtent,
-  isNumeric,
   nodeToRect,
 } from './general';
 import { getNodePositionWithOrigin } from './graph';
+import { sanitizeInternalNodeForWasm, sanitizeNodeForWasm } from './wasm-sanitize';
 
-const SELECTED_NODE_Z = 1000;
-const ROOT_PARENT_Z_INCREMENT = 10;
+type AdoptedInternalEntry = {
+  id: string;
+  positionAbsolute: XYPosition;
+  z: number;
+  isParent: boolean;
+  rootParentIndex?: number;
+  handleBounds?: NodeHandleBounds;
+};
+
+type AdoptedInternalsResult = {
+  nodesInitialized: boolean;
+  hasSelectedNodes: boolean;
+  entries: AdoptedInternalEntry[];
+  parentChildren: Record<string, string[]>;
+};
+
+type ComputedAbsolutePosition = {
+  x: number;
+  y: number;
+  z: number;
+  isParent: boolean;
+  rootParentIndex?: number;
+};
+
+type ComputedAbsolutePositionsResult = {
+  positions: Record<string, ComputedAbsolutePosition>;
+  parentChildren: Record<string, string[]>;
+};
 
 type UserInternalNode<NodeType extends NodeBase = NodeBase> = InternalNodeBase<NodeType> & {
   internals: InternalNodeBase<NodeType>['internals'] & {
@@ -88,142 +113,76 @@ function getPositionAbsolute(
   return clampPosition(positionWithOrigin, extent, getNodeDimensions(node));
 }
 
-function calculateZ(node: NodeBase, selectedNodeZ: number, zIndexMode: ZIndexMode): number {
-  const zIndex = isNumeric(node.zIndex) ? node.zIndex : 0;
-  if (isManualZIndexMode(zIndexMode)) {
-    return zIndex;
+function sanitizeExtentForWasm(extent: NodeBase['extent']): NodeBase['extent'] {
+  if (
+    Array.isArray(extent) &&
+    extent[0]?.[0] === -Infinity &&
+    extent[0]?.[1] === -Infinity &&
+    extent[1]?.[0] === Infinity &&
+    extent[1]?.[1] === Infinity
+  ) {
+    return undefined;
   }
-  return zIndex + (node.selected ? selectedNodeZ : 0);
+  return extent ?? undefined;
 }
 
-function calculateChildXYZ<NodeType extends NodeBase>(
-  childNode: InternalNodeBase<NodeType>,
-  parentNode: InternalNodeBase<NodeType>,
-  nodeOrigin: NodeOrigin,
-  nodeExtent: CoordinateExtent,
-  selectedNodeZ: number,
-  zIndexMode: ZIndexMode,
-) {
-  const { x: parentX, y: parentY } = parentNode.internals.positionAbsolute;
-  const childDimensions = getNodeDimensions(childNode);
-  const positionWithOrigin = getNodePositionWithOrigin(childNode, nodeOrigin);
-  const clampedPosition = isCoordinateExtent(childNode.extent)
-    ? clampPosition(positionWithOrigin, childNode.extent, childDimensions)
-    : positionWithOrigin;
-
-  let absolutePosition = clampPosition(
-    { x: parentX + clampedPosition.x, y: parentY + clampedPosition.y },
-    nodeExtent,
-    childDimensions,
-  );
-
-  if (childNode.extent === 'parent') {
-    absolutePosition = clampPositionToParent(absolutePosition, childDimensions, parentNode);
-  }
-
-  const childZ = calculateZ(childNode, selectedNodeZ, zIndexMode);
-  const parentZ = parentNode.internals.z ?? 0;
-
-  return {
-    x: absolutePosition.x,
-    y: absolutePosition.y,
-    z: parentZ >= childZ ? parentZ + 1 : childZ,
-  };
-}
-
-function updateParentLookup<NodeType extends NodeBase>(
-  node: InternalNodeBase<NodeType>,
-  parentLookup: ParentLookup<InternalNodeBase<NodeType>>,
-  parentNode: InternalNodeBase<NodeType>,
-  updateNode: (node: InternalNodeBase<NodeType>) => void,
-) {
-  if (!node.parentId) {
-    return;
-  }
-
-  const childNodes = parentLookup.get(node.parentId);
-  if (childNodes) {
-    childNodes.set(node.id, node);
+function projectNodeForAdoption<NodeType extends NodeBase>(
+  userNode: NodeType,
+  defaults: Partial<NodeType>,
+  measured: NodeBase['measured'],
+): Record<string, unknown> {
+  const effective = { ...defaults, ...userNode } as NodeType;
+  const sanitized = sanitizeNodeForWasm(effective);
+  const extent = sanitizeExtentForWasm(effective.extent);
+  if (extent === undefined) {
+    delete sanitized.extent;
   } else {
-    parentLookup.set(node.parentId, new Map([[node.id, node]]));
+    sanitized.extent = extent;
   }
-
-  if (!parentNode.internals.isParent) {
-    updateNode({
-      ...parentNode,
-      internals: {
-        ...parentNode.internals,
-        isParent: true,
-      },
-    });
+  if (measured !== undefined) {
+    sanitized.measured = measured;
+  } else {
+    delete sanitized.measured;
   }
+  return sanitized;
 }
 
-function updateChildXYZ<NodeType extends NodeBase>(
+function projectInternalNodeForPositions<NodeType extends NodeBase>(
   node: InternalNodeBase<NodeType>,
-  parentNode: InternalNodeBase<NodeType>,
-  context: {
-    options: Required<UpdateNodesOptions<NodeType>>;
-    updateNode: (node: InternalNodeBase<NodeType>) => void;
-  },
-) {
-  const { elevateNodesOnSelect, nodeOrigin, nodeExtent, zIndexMode } = context.options;
-  const selectedNodeZ = elevateNodesOnSelect && !isManualZIndexMode(zIndexMode) ? SELECTED_NODE_Z : 0;
-  const { x, y, z } = calculateChildXYZ(node, parentNode, nodeOrigin, nodeExtent, selectedNodeZ, zIndexMode);
-  const { positionAbsolute } = node.internals;
-  const positionChanged = x !== positionAbsolute.x || y !== positionAbsolute.y;
-
-  if (positionChanged || z !== node.internals.z) {
-    const newNode = {
-      ...node,
-      internals: {
-        ...node.internals,
-        positionAbsolute: positionChanged ? { x, y } : positionAbsolute,
-        z,
-      },
-    };
-    context.updateNode(newNode);
-    return newNode;
+): Record<string, unknown> {
+  const sanitized = sanitizeInternalNodeForWasm(node);
+  const extent = sanitizeExtentForWasm(node.extent);
+  if (extent === undefined) {
+    delete sanitized.extent;
+  } else {
+    sanitized.extent = extent;
   }
-  return node;
+  sanitized.measured = node.measured ?? {};
+  const internals = (sanitized.internals ?? {}) as Record<string, unknown>;
+  if (node.internals.rootParentIndex !== undefined) {
+    internals.rootParentIndex = node.internals.rootParentIndex;
+  }
+  sanitized.internals = internals;
+  return sanitized;
 }
 
-function updateChildNode<NodeType extends NodeBase>(
-  node: InternalNodeBase<NodeType>,
+function rebuildParentLookup<NodeType extends NodeBase>(
   nodeLookup: NodeLookup<InternalNodeBase<NodeType>>,
   parentLookup: ParentLookup<InternalNodeBase<NodeType>>,
-  options: UpdateNodesOptions<NodeType>,
-  rootParentIndex?: { i: number },
-  updateNode: (node: InternalNodeBase<NodeType>) => void = (n) => {
-    nodeLookup.set(n.id, n);
-  },
-) {
-  const mergedOptions = mergeObjects(adoptUserNodesDefaultOptions, options) as Required<UpdateNodesOptions<NodeType>>;
-  const { zIndexMode } = mergedOptions;
-  const parentId = node.parentId!;
-  const parentNode = nodeLookup.get(parentId);
-
-  if (!parentNode) {
-    console.warn(`Parent node ${parentId} not found.`);
-    return;
+  parentChildren: Record<string, string[]>,
+): void {
+  for (const [parentId, childIds] of Object.entries(parentChildren)) {
+    const childMap = new Map<string, InternalNodeBase<NodeType>>();
+    for (const childId of childIds) {
+      const childNode = nodeLookup.get(childId);
+      if (childNode) {
+        childMap.set(childId, childNode);
+      }
+    }
+    if (childMap.size > 0) {
+      parentLookup.set(parentId, childMap);
+    }
   }
-
-  if (
-    rootParentIndex &&
-    !parentNode.parentId &&
-    parentNode.internals.rootParentIndex === undefined &&
-    zIndexMode === 'auto'
-  ) {
-    parentNode.internals.rootParentIndex = ++rootParentIndex.i;
-    parentNode.internals.z = parentNode.internals.z + rootParentIndex.i * ROOT_PARENT_Z_INCREMENT;
-  }
-
-  if (rootParentIndex && parentNode.internals.rootParentIndex !== undefined) {
-    rootParentIndex.i = parentNode.internals.rootParentIndex;
-  }
-
-  const updatedNode = updateChildXYZ(node, parentNode, { options: mergedOptions, updateNode });
-  updateParentLookup(updatedNode, parentLookup, parentNode, updateNode);
 }
 
 export function updateAbsolutePositions<NodeType extends NodeBase>(
@@ -232,79 +191,60 @@ export function updateAbsolutePositions<NodeType extends NodeBase>(
   options?: UpdateNodesOptions<NodeType>,
 ): void {
   const _options = mergeObjects(defaultOptions, options);
-  for (const node of nodeLookup.values()) {
+  const wasmNodes = Array.from(nodeLookup.values(), projectInternalNodeForPositions);
+  const result = getWasm().computeAbsolutePositions(wasmNodes, {
+    nodeOrigin: _options.nodeOrigin,
+    nodeExtent: _options.nodeExtent,
+    elevateNodesOnSelect: _options.elevateNodesOnSelect,
+    zIndexMode: _options.zIndexMode,
+  }) as ComputedAbsolutePositionsResult;
+
+  for (const [id, pos] of Object.entries(result.positions)) {
+    const node = nodeLookup.get(id);
+    if (!node) {
+      continue;
+    }
+
+    const posChanged =
+      node.internals.positionAbsolute.x !== pos.x || node.internals.positionAbsolute.y !== pos.y;
+    const metaChanged =
+      node.internals.z !== pos.z ||
+      node.internals.isParent !== pos.isParent ||
+      node.internals.rootParentIndex !== pos.rootParentIndex;
+
     if (node.parentId) {
-      updateChildNode(node, nodeLookup, parentLookup, _options);
+      if (posChanged || metaChanged) {
+        const nextInternals = {
+          ...node.internals,
+          positionAbsolute: posChanged ? { x: pos.x, y: pos.y } : node.internals.positionAbsolute,
+          z: pos.z,
+          isParent: pos.isParent,
+        };
+        if (pos.rootParentIndex !== undefined) {
+          nextInternals.rootParentIndex = pos.rootParentIndex;
+        } else {
+          delete nextInternals.rootParentIndex;
+        }
+        nodeLookup.set(id, { ...node, internals: nextInternals });
+      }
     } else {
-      node.internals.positionAbsolute = getPositionAbsolute(node, _options.nodeOrigin, _options.nodeExtent);
-    }
-  }
-}
-
-function parseHandles(userNode: NodeBase, internalNode?: InternalNodeBase): NodeHandleBounds | undefined {
-  if (!userNode.handles) {
-    return !userNode.measured ? undefined : internalNode?.internals.handleBounds;
-  }
-
-  const source: HandleBounds[] = [];
-  const target: HandleBounds[] = [];
-
-  for (const handle of userNode.handles) {
-    const handleBounds: HandleBounds = {
-      id: handle.id,
-      width: handle.width ?? 1,
-      height: handle.height ?? 1,
-      nodeId: userNode.id,
-      x: handle.x,
-      y: handle.y,
-      position: handle.position,
-      type: handle.type,
-    };
-    if (handle.type === 'source') {
-      source.push(handleBounds);
-    } else if (handle.type === 'target') {
-      target.push(handleBounds);
+      if (posChanged) {
+        node.internals.positionAbsolute = { x: pos.x, y: pos.y };
+      }
+      if (node.internals.isParent !== pos.isParent) {
+        nodeLookup.set(id, {
+          ...node,
+          internals: {
+            ...node.internals,
+            isParent: pos.isParent,
+          },
+        });
+      }
     }
   }
 
-  return { source, target };
-}
-
-type SubflowContext<NodeType extends NodeBase> = {
-  nodeLookup: NodeLookup<InternalNodeBase<NodeType>>;
-  parentLookup: ParentLookup<InternalNodeBase<NodeType>>;
-  options: UpdateNodesOptions<NodeType>;
-  rootParentIndex: { i: number };
-  processedNodes: Set<string>;
-  deferredChildNodes: Map<string, InternalNodeBase<NodeType>[]>;
-  updateNode: (node: InternalNodeBase<NodeType>) => void;
-};
-
-function resolveSubflowsForNode<NodeType extends NodeBase>(
-  node: InternalNodeBase<NodeType>,
-  context: SubflowContext<NodeType>,
-) {
-  const { nodeLookup, parentLookup, options, rootParentIndex, processedNodes, deferredChildNodes, updateNode } =
-    context;
-
-  if (node.parentId && !processedNodes.has(node.parentId)) {
-    const children = deferredChildNodes.get(node.parentId) ?? [];
-    children.push(node);
-    deferredChildNodes.set(node.parentId, children);
-    return;
-  }
-
-  if (node.parentId) {
-    updateChildNode(node, nodeLookup, parentLookup, options, rootParentIndex, updateNode);
-  }
-
-  processedNodes.add(node.id);
-
-  const children = deferredChildNodes.get(node.id);
-  if (children) {
-    deferredChildNodes.delete(node.id);
-    children.forEach((child) => resolveSubflowsForNode(child, context));
-  }
+  parentLookup.clear();
+  rebuildParentLookup(nodeLookup, parentLookup, result.parentChildren);
 }
 
 export function adoptUserNodes<NodeType extends NodeBase>(
@@ -314,93 +254,119 @@ export function adoptUserNodes<NodeType extends NodeBase>(
   options: UpdateNodesOptions<NodeType> = {},
 ): { nodesInitialized: boolean; hasSelectedNodes: boolean; updatedNodes: Set<string> } {
   const _options = mergeObjects(adoptUserNodesDefaultOptions, options);
-  const rootParentIndex = { i: 0 };
   const tmpLookup = new Map(nodeLookup) as Map<string, UserInternalNode<NodeType>>;
-  const hasSubflows = Boolean(options.defaults?.parentId) || nodes.some((node) => Boolean(node.parentId));
-  const selectedNodeZ =
-    _options.elevateNodesOnSelect && !isManualZIndexMode(_options.zIndexMode) ? SELECTED_NODE_Z : 0;
-  const processedNodes = new Set<string>();
-  const deferredChildNodes = new Map<string, InternalNodeBase<NodeType>[]>();
-  let nodesInitialized = nodes.length > 0;
-  let hasSelectedNodes = false;
   const updatedNodes = new Set<string>();
 
-  function updateNode(node: InternalNodeBase<NodeType>) {
-    if (updatedNodes.has(node.id)) {
-      const existing = nodeLookup.get(node.id);
-      if (existing) {
-        Object.assign(existing, node);
-      }
-    } else {
-      updatedNodes.add(node.id);
-      nodeLookup.set(node.id, node);
-    }
+  const wasmNodes = nodes.map((userNode) => {
+    const existing = tmpLookup.get(userNode.id);
+    const isUnchangedRef =
+      _options.checkEquality && existing !== undefined && userNode === existing.internals.userNode;
+    return projectNodeForAdoption(
+      userNode,
+      _options.defaults,
+      isUnchangedRef ? existing.measured : userNode.measured,
+    );
+  });
+
+  const result = getWasm().computeAdoptedInternals(wasmNodes, {
+    nodeOrigin: _options.nodeOrigin,
+    nodeExtent: _options.nodeExtent,
+    elevateNodesOnSelect: _options.elevateNodesOnSelect,
+    zIndexMode: _options.zIndexMode,
+  }) as AdoptedInternalsResult;
+
+  const entryById = new Map<string, AdoptedInternalEntry>();
+  for (const entry of result.entries) {
+    entryById.set(entry.id, entry);
   }
 
   nodeLookup.clear();
   parentLookup.clear();
 
-  const subflowContext: SubflowContext<NodeType> = {
-    nodeLookup,
-    parentLookup,
-    options,
-    rootParentIndex,
-    processedNodes,
-    deferredChildNodes,
-    updateNode,
-  };
-
   for (const userNode of nodes) {
-    let internalNode = tmpLookup.get(userNode.id);
-
-    if (_options.checkEquality && userNode === internalNode?.internals.userNode) {
-      nodeLookup.set(userNode.id, internalNode);
-    } else {
-      internalNode = {
-        ..._options.defaults,
-        ...userNode,
-        measured: {
-          width: userNode.measured?.width,
-          height: userNode.measured?.height,
-        },
-        internals: {
-          positionAbsolute: getPositionAbsolute(userNode, _options.nodeOrigin, _options.nodeExtent),
-          handleBounds: parseHandles(userNode, internalNode),
-          z: calculateZ(userNode, selectedNodeZ, _options.zIndexMode),
-          userNode,
-          isParent: false,
-        },
-      } as unknown as UserInternalNode<NodeType>;
-
-      updateNode(internalNode);
+    const entry = entryById.get(userNode.id);
+    if (!entry) {
+      continue;
     }
 
-    if (
-      (internalNode.measured === undefined ||
-        internalNode.measured.width === undefined ||
-        internalNode.measured.height === undefined) &&
-      !internalNode.hidden
-    ) {
-      nodesInitialized = false;
+    const existing = tmpLookup.get(userNode.id);
+    const isUnchangedRef =
+      _options.checkEquality && existing !== undefined && userNode === existing.internals.userNode;
+
+    if (isUnchangedRef) {
+      const prevAbs = existing.internals.positionAbsolute;
+      const internalsUnchanged =
+        prevAbs.x === entry.positionAbsolute.x &&
+        prevAbs.y === entry.positionAbsolute.y &&
+        existing.internals.z === entry.z &&
+        existing.internals.isParent === entry.isParent &&
+        existing.internals.rootParentIndex === entry.rootParentIndex;
+
+      if (internalsUnchanged) {
+        nodeLookup.set(userNode.id, existing);
+      } else {
+        const nextInternals = {
+          ...existing.internals,
+          positionAbsolute: entry.positionAbsolute,
+          z: entry.z,
+          isParent: entry.isParent,
+        };
+        if (entry.rootParentIndex !== undefined) {
+          nextInternals.rootParentIndex = entry.rootParentIndex;
+        } else {
+          delete nextInternals.rootParentIndex;
+        }
+        nodeLookup.set(userNode.id, {
+          ...existing,
+          internals: nextInternals,
+        } as UserInternalNode<NodeType>);
+        updatedNodes.add(userNode.id);
+      }
+      continue;
     }
 
-    if (hasSubflows) {
-      resolveSubflowsForNode(internalNode, subflowContext);
-    }
+    const handleBounds = userNode.handles
+      ? entry.handleBounds
+      : !userNode.measured
+        ? undefined
+        : existing?.internals.handleBounds;
 
-    hasSelectedNodes ||= userNode.selected ?? false;
+    const internals = {
+      positionAbsolute: entry.positionAbsolute,
+      handleBounds,
+      z: entry.z,
+      userNode,
+      isParent: entry.isParent,
+      ...(entry.rootParentIndex !== undefined ? { rootParentIndex: entry.rootParentIndex } : {}),
+    };
+
+    const internalNode = {
+      ..._options.defaults,
+      ...userNode,
+      measured: {
+        width: userNode.measured?.width,
+        height: userNode.measured?.height,
+      },
+      internals,
+    } as unknown as UserInternalNode<NodeType>;
+
+    nodeLookup.set(userNode.id, internalNode);
+    updatedNodes.add(userNode.id);
   }
 
   for (const id of tmpLookup.keys()) {
-    const node = nodeLookup.get(id);
-    if (!node) {
+    if (!nodeLookup.has(id)) {
       updatedNodes.add(id);
-    } else if (node.internals.isParent && !parentLookup.has(id)) {
-      updateNode({ ...node, internals: { ...node.internals, isParent: false } });
     }
   }
 
-  return { nodesInitialized, hasSelectedNodes, updatedNodes };
+  rebuildParentLookup(nodeLookup, parentLookup, result.parentChildren);
+
+  return {
+    nodesInitialized: result.nodesInitialized,
+    hasSelectedNodes: result.hasSelectedNodes,
+    updatedNodes,
+  };
 }
 
 export const handleExpandParent = handleParentExpand;
@@ -489,17 +455,37 @@ export function updateNodeInternals<NodeType extends InternalNodeBase>(
   }
 
   if (updatedInternals) {
-    const childOptions = { nodeOrigin, nodeExtent, zIndexMode };
-    for (const childNodes of parentLookup.values()) {
-      for (const childId of childNodes.keys()) {
-        const childNode = nodeLookup.get(childId);
-        if (childNode) {
-          updateChildNode(childNode, nodeLookup, parentLookup, childOptions, undefined, (n) =>
-            updateNode(n as NodeType),
-          );
-        }
+    const childOptions = mergeObjects(defaultOptions, { nodeOrigin, nodeExtent, zIndexMode });
+    const wasmNodes = Array.from(nodeLookup.values(), projectInternalNodeForPositions);
+    const result = getWasm().computeAbsolutePositions(wasmNodes, {
+      nodeOrigin: childOptions.nodeOrigin,
+      nodeExtent: childOptions.nodeExtent,
+      elevateNodesOnSelect: childOptions.elevateNodesOnSelect,
+      zIndexMode: childOptions.zIndexMode,
+    }) as ComputedAbsolutePositionsResult;
+
+    for (const [id, pos] of Object.entries(result.positions)) {
+      const node = nodeLookup.get(id);
+      if (!node || !node.parentId) {
+        continue;
+      }
+      const posChanged =
+        node.internals.positionAbsolute.x !== pos.x || node.internals.positionAbsolute.y !== pos.y;
+      const metaChanged =
+        node.internals.z !== pos.z || node.internals.isParent !== pos.isParent;
+      if (posChanged || metaChanged) {
+        updateNode({
+          ...node,
+          internals: {
+            ...node.internals,
+            positionAbsolute: posChanged ? { x: pos.x, y: pos.y } : node.internals.positionAbsolute,
+            z: pos.z,
+            isParent: pos.isParent,
+          },
+        });
       }
     }
+    rebuildParentLookup(nodeLookup, parentLookup, result.parentChildren);
   }
 
   for (const id of expandParentIds) {

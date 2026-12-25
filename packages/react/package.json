@@ -2,6 +2,29 @@
   "name": "@wasmflow/react",
   "version": "0.1.0",
   "description": "Full-parity React bindings for WasmFlow backed by Rust/WASM",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wasmflow/wasmflow.git",
+    "directory": "packages/react"
+  },
+  "homepage": "https://github.com/wasmflow/wasmflow#readme",
+  "bugs": {
+    "url": "https://github.com/wasmflow/wasmflow/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "wasmflow",
+    "react",
+    "wasm",
+    "rust",
+    "flow",
+    "graph",
+    "node-editor",
+    "diagram"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -13,13 +36,19 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./dist/style.css": "./src/styles/style.css",
-    "./dist/base.css": "./src/styles/base.css",
-    "./dist/xy-theme.css": "./src/styles/xy-theme.css",
-    "./style.css": "./src/styles/style.css",
-    "./base.css": "./src/styles/base.css",
-    "./xy-theme.css": "./src/styles/xy-theme.css"
+    "./dist/style.css": "./dist/style.css",
+    "./dist/base.css": "./dist/base.css",
+    "./dist/xy-theme.css": "./dist/xy-theme.css",
+    "./style.css": "./dist/style.css",
+    "./base.css": "./dist/base.css",
+    "./xy-theme.css": "./dist/xy-theme.css"
   },
+  "sideEffects": [
+    "*.css"
+  ],
+  "files": [
+    "dist"
+  ],
   "dependencies": {
     "@wasmflow/system": "workspace:*"
   },
@@ -28,7 +57,7 @@
     "react-dom": ">=18"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/build-styles.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },

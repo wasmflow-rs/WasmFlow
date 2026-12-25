@@ -3,5 +3,9 @@
 **/node_modules
 **/dist
 **/.svelte-kit
+**/.astro
+playwright-report
+test-results
+*.tgz
 *.log
 .DS_Store

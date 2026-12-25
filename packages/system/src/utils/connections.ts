@@ -1,4 +1,5 @@
 import type { ConnectionLookup, HandleType, NodeConnection } from '../types';
+import { getWasm, isWasmInitialized } from '../wasm';
 
 /**
  * Returns the key under which the connections of a node are stored in the connection lookup.
@@ -8,6 +9,13 @@ export function getConnectionLookupKey(
   handleType?: HandleType | null,
   handleId?: string | null,
 ): string {
+  if (isWasmInitialized()) {
+    return getWasm().getConnectionLookupKey(
+      nodeId,
+      handleType ?? undefined,
+      handleId ?? undefined,
+    );
+  }
   if (!handleType) {
     return nodeId;
   }
@@ -99,5 +107,8 @@ export function handleConnectionChange(
 }
 
 export function getConnectionStatus(isValid: boolean | null): 'valid' | 'invalid' | null {
+  if (isWasmInitialized()) {
+    return getWasm().getConnectionStatus(isValid) as 'valid' | 'invalid' | null;
+  }
   return isValid === null ? null : isValid ? 'valid' : 'invalid';
 }

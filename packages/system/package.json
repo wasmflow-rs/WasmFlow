@@ -2,6 +2,29 @@
   "name": "@wasmflow/system",
   "version": "0.1.0",
   "description": "Zero-D3 TypeScript SDK backed by WasmFlow's Rust/WASM core engine",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wasmflow/wasmflow.git",
+    "directory": "packages/system"
+  },
+  "homepage": "https://github.com/wasmflow/wasmflow#readme",
+  "bugs": {
+    "url": "https://github.com/wasmflow/wasmflow/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "wasmflow",
+    "wasm",
+    "rust",
+    "flow",
+    "graph",
+    "node-editor",
+    "diagram",
+    "canvas"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -13,14 +36,21 @@
       "default": "./dist/index.js"
     },
     "./pkg/*": "./pkg/*",
-    "./styles/*": "./src/styles/*",
-    "./dist/style.css": "./src/styles/style.css",
-    "./dist/base.css": "./src/styles/base.css",
-    "./dist/xy-theme.css": "./src/styles/xy-theme.css",
-    "./dist/node-resizer.css": "./src/styles/node-resizer.css"
+    "./styles/*": "./dist/*",
+    "./dist/style.css": "./dist/style.css",
+    "./dist/base.css": "./dist/base.css",
+    "./dist/xy-theme.css": "./dist/xy-theme.css",
+    "./dist/node-resizer.css": "./dist/node-resizer.css"
   },
+  "sideEffects": [
+    "*.css"
+  ],
+  "files": [
+    "dist",
+    "pkg"
+  ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/build-styles.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },

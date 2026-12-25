@@ -9,7 +9,7 @@ resolver = "2"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/xyflow/xyflow"
+repository = "https://github.com/wasmflow/wasmflow"
 
 [workspace.dependencies]
 wasmflow-core = { path = "crates/wasmflow-core" }
@@ -37,4 +37,4 @@ opt-level = "z"
 lto = "fat"
 codegen-units = 1
 panic = "abort"
-strip = true
+strip = "debuginfo"

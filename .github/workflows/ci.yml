@@ -35,6 +35,23 @@ jobs:
         if: steps.wasm-bindgen-cache.outputs.cache-hit != 'true'
         run: cargo install --locked wasm-bindgen-cli --version 0.2.130
 
+      - name: Cache Binaryen wasm-opt
+        id: binaryen-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/binaryen-version_132
+          key: binaryen-version_132-${{ runner.os }}
+
+      - name: Install Binaryen wasm-opt version_132
+        if: steps.binaryen-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/.local/binaryen-version_132"
+          curl -fsSL https://github.com/WebAssembly/binaryen/releases/download/version_132/binaryen-version_132-x86_64-linux.tar.gz \
+            | tar -xz -C "$HOME/.local/binaryen-version_132" --strip-components=1
+
+      - name: Add Binaryen wasm-opt to PATH
+        run: echo "$HOME/.local/binaryen-version_132/bin" >> "$GITHUB_PATH"
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
@@ -69,3 +86,22 @@ jobs:
 
       - name: Run full test suite
         run: pnpm run test
+
+      - name: Verify npm packages and Rust crate manifests
+        run: pnpm run verify:packages
+
+      - name: Package wasmflow-core crate
+        run: cargo package --allow-dirty --offline -p wasmflow-core
+
+      - name: Build Astro example
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: pnpm run build:astro
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run Playwright E2E tests
+        env:
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: pnpm run test:e2e

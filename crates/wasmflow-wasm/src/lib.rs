@@ -1,6 +1,10 @@
 //! WebAssembly bindings exposing [`wasmflow_core`] to JavaScript and TypeScript.
 
+#![deny(missing_docs)]
+
+/// Stateful flow engine wrapper class exposed to JavaScript.
 pub mod engine;
+/// Stateless utility bindings mirroring `@xyflow/system` functions.
 pub mod functions;
 
 pub use engine::*;

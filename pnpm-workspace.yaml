@@ -1,9 +1,9 @@
 packages:
   - "packages/*"
   - "examples/*"
-  - "!examples/astro-example"
 onlyBuiltDependencies:
   - esbuild
 verifyDepsBeforeRun: false
 allowBuilds:
   esbuild: true
+  sharp: false
