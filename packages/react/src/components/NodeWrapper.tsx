@@ -99,13 +99,13 @@ function NodeWrapperComponent({
       getAutoPanOnNodeDrag: () => store.optionsStore.getState().autoPanOnNodeDrag,
       getAutoPanSpeed: () => store.optionsStore.getState().autoPanSpeed,
       panBy: (delta) => store.optionsStore.getState().panZoom?.panBy(delta.x, delta.y) ?? false,
-      onNodeMouseDown: (nid) => {
-        const current = store.nodesStore.getState().nodeLookup.get(nid);
-        if (current && !current.selected && store.optionsStore.getState().selectNodesOnDrag) {
-          store.addSelectedNodes([nid]);
-        }
-      },
       onChanges: (changes: NodeChange[], dragItems: NodeDragItem[], phase, event) => {
+        if (phase === 'start') {
+          const current = store.nodesStore.getState().nodeLookup.get(id);
+          if (current && !current.selected && store.optionsStore.getState().selectNodesOnDrag) {
+            store.addSelectedNodes([id]);
+          }
+        }
         if (changes.length) {
           store.emitNodeChanges(changes);
         }

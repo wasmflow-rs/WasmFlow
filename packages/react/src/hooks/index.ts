@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import {
   applyEdgeChanges,
   applyNodeChanges,
-  areSetsEqual,
   errorMessages,
   getConnectionLookupKey,
   getElementsData,
   getNodesBounds as systemGetNodesBounds,
+  handleConnectionChange,
   shallowElementData,
   type ConnectionState,
   type EdgeChange,
@@ -373,39 +373,24 @@ export function useNodeConnections({
   }
 
   const prevConnections = useRef<Map<string, NodeConnection> | null>(null);
+  const store = useStoreApi();
   const key = getConnectionLookupKey(currentNodeId, handleType, handleId);
   const connections = useEdgesStore(
     useEqualSelector((s) => s.connectionLookup.get(key), areConnectionMapsEqual),
   );
+  const edgesVersion = useEdgesStore((s) => s.version);
 
   useEffect(() => {
+    if (edgesVersion === 0 && !connections) {
+      return;
+    }
     if (prevConnections.current && prevConnections.current !== connections) {
       const next = connections ?? new Map<string, NodeConnection>();
-      const prevKeys = new Set(prevConnections.current.keys());
-      const nextKeys = new Set(next.keys());
-      if (!areSetsEqual(prevKeys, nextKeys)) {
-        const removed: NodeConnection[] = [];
-        const added: NodeConnection[] = [];
-        for (const [k, conn] of prevConnections.current) {
-          if (!next.has(k)) {
-            removed.push(conn);
-          }
-        }
-        for (const [k, conn] of next) {
-          if (!prevConnections.current.has(k)) {
-            added.push(conn);
-          }
-        }
-        if (removed.length) {
-          onDisconnect?.(removed);
-        }
-        if (added.length) {
-          onConnect?.(added);
-        }
-      }
+      handleConnectionChange(prevConnections.current, next, onDisconnect);
+      handleConnectionChange(next, prevConnections.current, onConnect);
     }
     prevConnections.current = connections ?? new Map<string, NodeConnection>();
-  }, [connections, onConnect, onDisconnect]);
+  }, [connections, edgesVersion, onConnect, onDisconnect, store]);
 
   return useMemo(() => Array.from(connections?.values() ?? []), [connections]);
 }

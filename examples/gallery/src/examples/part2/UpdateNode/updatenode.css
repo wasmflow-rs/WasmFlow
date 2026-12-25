@@ -1,0 +1,34 @@
+.wf-p2-updatenode-controls {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  z-index: 4;
+  font-size: 12px;
+  background: var(--surface, #fff);
+  color: var(--text, #111827);
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.wf-p2-updatenode-label {
+  display: block;
+  font-weight: 500;
+}
+
+.wf-p2-updatenode-bg-label {
+  display: block;
+  margin-top: 6px;
+  font-weight: 500;
+}
+
+.wf-p2-updatenode-checkbox {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

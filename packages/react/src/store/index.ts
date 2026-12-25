@@ -61,12 +61,12 @@ import type {
   OnSelectionChangeFunc,
 } from '../types';
 
-type Listener = () => void;
+type Listener<T> = (state: T, prevState: T) => void;
 
 /** Minimal `useSyncExternalStore`-compatible reactive slice (zero Zustand). */
 export class SignalStore<T> {
   private state: T;
-  private listeners = new Set<Listener>();
+  private listeners = new Set<Listener<T>>();
 
   constructor(initial: T) {
     this.state = initial;
@@ -75,15 +75,16 @@ export class SignalStore<T> {
   getState = (): T => this.state;
 
   setState = (updater: Partial<T> | ((prev: T) => T)): void => {
+    const prev = this.state;
     let next: T;
     if (typeof updater === 'function') {
-      next = (updater as (prev: T) => T)(this.state);
+      next = (updater as (prev: T) => T)(prev);
     } else {
       let changed = false;
       for (const key in updater) {
         if (
           Object.prototype.hasOwnProperty.call(updater, key) &&
-          !Object.is(this.state[key], updater[key])
+          !Object.is(prev[key], updater[key])
         ) {
           changed = true;
           break;
@@ -92,18 +93,18 @@ export class SignalStore<T> {
       if (!changed) {
         return;
       }
-      next = { ...this.state, ...updater };
+      next = { ...prev, ...updater };
     }
-    if (Object.is(next, this.state)) {
+    if (Object.is(next, prev)) {
       return;
     }
     this.state = next;
     for (const listener of this.listeners) {
-      listener();
+      listener(next, prev);
     }
   };
 
-  subscribe = (listener: Listener): (() => void) => {
+  subscribe = (listener: Listener<T>): (() => void) => {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
@@ -380,6 +381,7 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
   readonly viewportStore: SignalStore<ViewportSlice>;
   readonly connectionStore: SignalStore<ConnectionSlice<NodeType>>;
   readonly selectionStore: SignalStore<SelectionSlice>;
+  private pendingMeasurements = new Map<string, InternalNodeUpdate>();
   private destroyed = false;
 
   constructor(rfId?: string) {
@@ -681,9 +683,18 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
     if (this.destroyed) {
       return;
     }
+    const prevEdges = this.edgesStore.getState();
     const cull = this.optionsStore.getState().onlyRenderVisibleElements;
     const visibleEdgeIds = this.engine.getVisibleEdgeIds(cull) as string[];
     const geomList = this.engine.getEdgeGeometries(cull) as ComputedEdgeGeometry[];
+    if (
+      prevEdges.edges.length === 0 &&
+      visibleEdgeIds.length === 0 &&
+      prevEdges.edgeGeometries.size === 0 &&
+      geomList.length === 0
+    ) {
+      return;
+    }
     const edgeGeometries = new Map<string, ComputedEdgeGeometry>();
     for (const g of geomList) {
       edgeGeometries.set(g.id, g);
@@ -694,6 +705,19 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
       edgeGeometries,
       version: prev.version + 1,
     }));
+  };
+
+  enqueueMeasurement = (update: InternalNodeUpdate): void => {
+    this.pendingMeasurements.set(update.id, update);
+  };
+
+  flushPendingMeasurements = (): void => {
+    if (this.destroyed || this.pendingMeasurements.size === 0) {
+      return;
+    }
+    const batch = new Map(this.pendingMeasurements);
+    this.pendingMeasurements.clear();
+    this.updateNodeInternals(batch);
   };
 
   updateNodeInternals = (
@@ -761,7 +785,15 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
     }
 
     const metrics = this.engine.getMetrics() as { nodesInitialized: boolean };
-    const cull = this.optionsStore.getState().onlyRenderVisibleElements;
+    const opts = this.optionsStore.getState();
+    const canPersistMeasured = opts.hasDefaultNodes || opts.onNodesChange !== null;
+    const nodesInitialized = canPersistMeasured
+      ? metrics.nodesInitialized
+      : prevNodes.length > 0 &&
+        prevNodes.every(
+          (n) => n.measured?.width !== undefined && n.measured?.height !== undefined,
+        );
+    const cull = opts.onlyRenderVisibleElements;
     const visibleNodeIds = this.engine.getVisibleNodeIds(cull) as string[];
 
     this.nodesStore.setState((prev) => ({
@@ -769,7 +801,7 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
       internalNodes,
       nodeLookup,
       visibleNodeIds,
-      nodesInitialized: metrics.nodesInitialized,
+      nodesInitialized,
       version: prev.version + 1,
     }));
 
@@ -784,7 +816,7 @@ export class WasmFlowStore<NodeType extends Node = Node, EdgeType extends Edge =
     }
 
     if (options?.triggerFitView !== false) {
-      this.flushQueuedFitView(metrics.nodesInitialized);
+      this.flushQueuedFitView(nodesInitialized);
     }
   };
 

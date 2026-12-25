@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { KeyCode } from '@wasmflow/system';
 import { useStoreApi } from '../contexts';
+import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useKeyPress } from './useKeyPress';
 
 /**
@@ -33,7 +34,7 @@ export function useGlobalKeyHandler({
     }
   }, [deleteKeyPressed, store]);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     store.selectionStore.setState({ multiSelectionActive: multiSelectionKeyPressed });
   }, [multiSelectionKeyPressed, store]);
 }

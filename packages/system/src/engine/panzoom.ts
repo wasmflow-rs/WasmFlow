@@ -18,6 +18,7 @@ export type WasmPanZoomUpdateOptions = {
   zoomOnDoubleClick: boolean;
   panActivationKeyPressed?: boolean;
   zoomActivationKeyPressed: boolean;
+  selectionActive?: boolean;
   connectionInProgress: boolean;
   paneDragThreshold: number;
   lib: string;
@@ -41,6 +42,9 @@ export class WasmPanZoom {
   private activeButton = 0;
   private activeTouches = new Map<number, { x: number; y: number }>();
   private isPinching = false;
+  private wheelBound = false;
+  private wheelPassive = true;
+  private cleanupSuppressClick: (() => void) | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private transitionResolve: ((done: boolean) => void) | null = null;
   private bounds: DOMRect;
@@ -64,7 +68,6 @@ export class WasmPanZoom {
     }
 
     domNode.addEventListener('pointerdown', this.onPointerDown);
-    domNode.addEventListener('wheel', this.onWheel, { passive: false });
     domNode.addEventListener('dblclick', this.onDoubleClick);
     domNode.addEventListener('touchstart', this.onTouchStart, { passive: false });
     domNode.addEventListener('touchmove', this.onTouchMove, { passive: false });
@@ -74,6 +77,19 @@ export class WasmPanZoom {
 
   update(options: WasmPanZoomUpdateOptions): void {
     this.opts = options;
+    const nextPassive =
+      !options.preventScrolling &&
+      !options.zoomOnScroll &&
+      !options.panOnScroll &&
+      !options.zoomOnPinch;
+    if (!this.wheelBound || nextPassive !== this.wheelPassive) {
+      if (this.wheelBound) {
+        this.domNode.removeEventListener('wheel', this.onWheel);
+      }
+      this.wheelBound = true;
+      this.wheelPassive = nextPassive;
+      this.domNode.addEventListener('wheel', this.onWheel, { passive: nextPassive });
+    }
   }
 
   getViewport(): Viewport {
@@ -84,12 +100,11 @@ export class WasmPanZoom {
     this.cancelTransition();
     const duration = options?.duration ?? 0;
     const ease = options?.ease;
-    const startTime = performance.now();
     const immediate = this.engine.startViewportTransition(
       vp,
       duration,
       options?.interpolate ?? 'smooth',
-      startTime,
+      0,
     ) as { viewport: Viewport; done: boolean } | undefined;
 
     if (immediate) {
@@ -99,9 +114,14 @@ export class WasmPanZoom {
 
     return new Promise<boolean>((resolve) => {
       this.transitionResolve = resolve;
+      let rafStart: number | null = null;
       const tick = (now: number) => {
+        if (rafStart === null) {
+          rafStart = now;
+        }
+        const elapsed = Math.max(0, now - rafStart);
         if (ease) {
-          const rawT = clamp((now - startTime) / duration, 0, 1);
+          const rawT = clamp(elapsed / duration, 0, 1);
           if (rawT >= 1) {
             const finalVp = this.engine.finishViewportTransition() as Viewport | undefined;
             this.rafId = null;
@@ -126,7 +146,7 @@ export class WasmPanZoom {
           return;
         }
 
-        const res = this.engine.tickViewportTransition(now) as
+        const res = this.engine.tickViewportTransition(elapsed) as
           | { viewport: Viewport; done: boolean }
           | undefined;
         if (!res) {
@@ -181,16 +201,27 @@ export class WasmPanZoom {
   }
 
   private suppressNextClick(sourceEvent: PointerEvent | MouseEvent): void {
+    this.cleanupSuppressClick?.();
     const view = sourceEvent.view ?? (typeof window !== 'undefined' ? window : null);
     if (!view) {
       return;
     }
     const handler = (clickEvent: MouseEvent) => {
+      const target = clickEvent.target as Node | null;
+      if (target && target !== this.domNode && !target.contains(this.domNode)) {
+        return;
+      }
       clickEvent.preventDefault();
       clickEvent.stopImmediatePropagation();
+      this.cleanupSuppressClick?.();
     };
     view.addEventListener('click', handler, { capture: true });
-    setTimeout(() => view.removeEventListener('click', handler, { capture: true }), 0);
+    const timer = setTimeout(() => this.cleanupSuppressClick?.(), 0);
+    this.cleanupSuppressClick = () => {
+      clearTimeout(timer);
+      view.removeEventListener('click', handler, { capture: true });
+      this.cleanupSuppressClick = null;
+    };
   }
 
   private cancelTransition(): void {
@@ -239,6 +270,9 @@ export class WasmPanZoom {
     if (!this.isButtonAllowed(event.button, opts)) {
       return;
     }
+    if (event.button === 0 && opts.selectionActive && !opts.panActivationKeyPressed) {
+      return;
+    }
     if (event.ctrlKey && !opts.panActivationKeyPressed) {
       return;
     }
@@ -260,6 +294,7 @@ export class WasmPanZoom {
     if (!opts || event.pointerId !== this.activePointerId) {
       return;
     }
+    const prevViewport = this.getViewport();
     const res = this.engine.panPointerMove(event.clientX, event.clientY, opts.paneDragThreshold) as
       | { viewport: Viewport; justStarted: boolean }
       | undefined;
@@ -268,7 +303,7 @@ export class WasmPanZoom {
     }
     if (res.justStarted) {
       opts.onDraggingChange(true);
-      opts.onPanZoomStart?.(event, res.viewport);
+      opts.onPanZoomStart?.(event, prevViewport);
     }
     opts.onViewportChange(res.viewport);
     opts.onPanZoom?.(event, res.viewport);
@@ -375,6 +410,7 @@ export class WasmPanZoom {
       return;
     }
 
+    const prev = this.getViewport();
     const rect = this.domNode.getBoundingClientRect();
     const focalX = event.clientX - rect.left;
     const focalY = event.clientY - rect.top;
@@ -386,7 +422,7 @@ export class WasmPanZoom {
       focalX,
       focalY,
     ) as Viewport;
-    opts.onPanZoomStart?.(event, next);
+    opts.onPanZoomStart?.(event, prev);
     opts.onViewportChange(next);
     opts.onPanZoom?.(event, next);
     opts.onPanZoomEnd?.(event, next);
@@ -501,6 +537,7 @@ export class WasmPanZoom {
 
   destroy(): void {
     this.cancelTransition();
+    this.cleanupSuppressClick?.();
     if (this.scrollEndTimer) {
       clearTimeout(this.scrollEndTimer);
     }

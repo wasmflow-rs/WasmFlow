@@ -1,1 +1,0 @@
-{"version":3,"file":"useConnection.svelte.d.ts","sourceRoot":"","sources":["../../src/lib/hooks/useConnection.svelte.ts"],"names":[],"mappings":"AAAA,OAAO,KAAK,EAAE,eAAe,EAAE,MAAM,kBAAkB,CAAC;AAGxD,wBAAgB,aAAa,IAAI;IAAE,OAAO,EAAE,eAAe,CAAA;CAAE,CAO5D"}

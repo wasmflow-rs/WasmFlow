@@ -1,0 +1,55 @@
+.wf-p2-providerflow {
+  flex-direction: column;
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+.wf-p2-provider-aside {
+  border-right: 1px solid #eee;
+  padding: 15px 10px;
+  font-size: 12px;
+  background: #fcfcfc;
+  color: #111;
+  overflow-y: auto;
+}
+
+.wf-p2-providerflow--dark .wf-p2-provider-aside {
+  border-right-color: #333;
+  background: #1a1a1f;
+  color: #eee;
+}
+
+.wf-p2-provider-description {
+  margin-bottom: 10px;
+}
+
+.wf-p2-provider-title {
+  font-weight: 700;
+  margin-bottom: 5px;
+}
+
+.wf-p2-provider-transform {
+  margin-bottom: 20px;
+}
+
+.wf-p2-provider-wrapper {
+  flex-grow: 1;
+  height: 100%;
+  min-width: 0;
+}
+
+.wf-p2-provider-selectall {
+  margin-top: 10px;
+}
+
+@media screen and (min-width: 768px) {
+  .wf-p2-providerflow {
+    flex-direction: row;
+  }
+
+  .wf-p2-provider-aside {
+    width: 20%;
+    max-width: 250px;
+  }
+}

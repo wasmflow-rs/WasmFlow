@@ -216,6 +216,18 @@ function HandleComponent(
       clickStartHandle.id === handleId
     ) {
       store.updateConnectionClickStart(null);
+      opts.onClickConnectEnd?.(event.nativeEvent, {
+        isValid: null,
+        from: null,
+        fromHandle: null,
+        fromPosition: null,
+        fromNode: null,
+        to: null,
+        toHandle: null,
+        toPosition: null,
+        toNode: null,
+        pointer: null,
+      });
       return;
     }
 

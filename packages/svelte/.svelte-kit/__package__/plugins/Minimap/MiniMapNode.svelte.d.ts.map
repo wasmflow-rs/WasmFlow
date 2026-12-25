@@ -1,1 +1,0 @@
-{"version":3,"file":"MiniMapNode.svelte.d.ts","sourceRoot":"","sources":["../../../src/lib/plugins/Minimap/MiniMapNode.svelte"],"names":[],"mappings":"AAGE,OAAO,KAAK,EAAE,gBAAgB,EAAE,MAAM,YAAY,CAAC;AAwBrD,QAAA,MAAM,WAAW,sDAAwC,CAAC;AAC1D,KAAK,WAAW,GAAG,UAAU,CAAC,OAAO,WAAW,CAAC,CAAC;AAClD,eAAe,WAAW,CAAC"}

@@ -141,6 +141,7 @@ pub struct DragEngine {
     drag_items: IndexMap<String, NodeDragItem>,
     node_id: Option<String>,
     initial_screen: XYPosition,
+    initial_flow: XYPosition,
     last_flow: Option<XYPosition>,
     drag_started: bool,
     positions_changed: bool,
@@ -166,13 +167,14 @@ impl DragEngine {
         self.drag_items.clear();
         self.node_id = node_id;
         self.initial_screen = pointer_screen;
+        self.initial_flow = pointer_flow;
         self.last_flow = Some(pointer_flow);
         self.drag_started = false;
         self.positions_changed = false;
         self.active = true;
 
         if store.options.node_drag_threshold == 0.0 {
-            self.begin_drag(pointer_flow, multi_selection_active, store);
+            self.begin_drag(self.initial_flow, multi_selection_active, store);
             return DragUpdateResult {
                 just_started: true,
                 dragging: true,
@@ -228,7 +230,7 @@ impl DragEngine {
             if dx.hypot(dy) <= store.options.node_drag_threshold {
                 return DragUpdateResult::default();
             }
-            self.begin_drag(pointer_flow, multi_selection_active, store);
+            self.begin_drag(self.initial_flow, multi_selection_active, store);
             just_started = true;
         }
 

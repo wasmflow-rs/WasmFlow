@@ -1,5 +1,0 @@
-import type { NodeProps } from '../../types/index.js';
-declare const GroupNode: import("svelte").Component<NodeProps, {}, "">;
-type GroupNode = ReturnType<typeof GroupNode>;
-export default GroupNode;
-//# sourceMappingURL=GroupNode.svelte.d.ts.map

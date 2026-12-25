@@ -1,0 +1,348 @@
+.wf-p1-root {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.wf-p1-panel {
+  background: var(--surface, #fff);
+  color: var(--text, #111827);
+  border: 1px solid var(--border, #d1d5db);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wf-p1-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.wf-p1-panel button,
+.wf-p1-btn {
+  background: var(--surface-muted, #f3f4f6);
+  color: var(--text, #111827);
+  border: 1px solid var(--border, #d1d5db);
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.wf-p1-panel button:hover,
+.wf-p1-btn:hover {
+  border-color: var(--accent, #ff0073);
+}
+
+.wf-p1-panel label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* Backgrounds */
+.wf-p1-backgrounds {
+  display: flex;
+  width: 100%;
+  height: 100%;
+}
+
+.wf-p1-backgrounds .wasm-flow {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border-right: 1px solid var(--border, #ddd);
+}
+
+.wf-p1-backgrounds .wasm-flow:last-child {
+  border-right: none;
+}
+
+/* CancelConnection Timer */
+.wf-p1-timer {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translate(-50%, 100%);
+  transition: transform 0.3s ease;
+  font-size: 1rem;
+  z-index: 20;
+  background: var(--surface, #fff);
+  color: var(--text, #111827);
+  padding: 0.7rem 1.25rem;
+  border-radius: 6px;
+  border: 1px solid var(--border, #ccc);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wf-p1-timer.show {
+  transform: translate(-50%, -15px);
+}
+
+.wf-p1-timer-progress {
+  display: none;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  background: linear-gradient(to right, #42df96, #16dfed);
+}
+
+.wf-p1-timer.show .wf-p1-timer-progress {
+  display: block;
+}
+
+/* DetachedHandle */
+.wf-p1-detached-handle {
+  position: absolute;
+  top: 50%;
+  left: 1rem;
+  transform: translateY(-50%);
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 50%;
+  background: var(--surface, #fff);
+  cursor: crosshair;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+/* DevTools */
+.wf-p1-devtools {
+  --wf-p1-dt-radius: 4px;
+  --wf-p1-dt-highlight: rgba(238, 58, 115, 1);
+  --wf-p1-dt-font: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-family: var(--wf-p1-dt-font);
+}
+
+.wf-p1-devtools-buttons {
+  display: flex;
+  border-radius: var(--wf-p1-dt-radius);
+  overflow: hidden;
+  border: 1px solid var(--border, #ddd);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.wf-p1-devtools-buttons button {
+  border: none;
+  border-radius: 0;
+  padding: 5px 12px;
+  color: #222;
+  font-weight: 700;
+  font-size: 11px;
+  cursor: pointer;
+  font-family: var(--wf-p1-dt-font);
+  background-color: #f4f4f4;
+}
+
+.wf-p1-devtools-buttons button:not(:last-child) {
+  border-right: 1px solid #ddd;
+}
+
+.wf-p1-devtools-buttons button:hover,
+.wf-p1-devtools-buttons button.active {
+  background: var(--wf-p1-dt-highlight);
+  color: #fff;
+}
+
+.wf-p1-devtools-changelogger {
+  pointer-events: none;
+  position: absolute;
+  top: 52px;
+  left: 16px;
+  z-index: 6;
+  max-height: calc(100% - 72px);
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.88);
+  color: #111827;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-family: var(--wf-p1-dt-font);
+  font-size: 10px;
+  min-width: 190px;
+}
+
+.wf-p1-devtools-title {
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.wf-p1-devtools-nodeinspector {
+  pointer-events: none;
+  font-family: var(--wf-p1-dt-font);
+  font-size: 10px;
+}
+
+.wf-p1-devtools-nodeinfo {
+  padding: 4px 6px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #111827;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+/* DragNDrop */
+.wf-p1-dnd {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.wf-p1-dnd-wrapper {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.wf-p1-dnd-aside {
+  border-left: 1px solid var(--border, #eee);
+  padding: 15px 10px;
+  font-size: 12px;
+  background: var(--surface, #fcfcfc);
+  color: var(--text, #111827);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wf-p1-dnd-item {
+  cursor: grab;
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border, #777);
+  background: var(--surface, #fff);
+  text-align: center;
+  font-size: 12px;
+}
+
+.wf-p1-dnd-item.input {
+  border-color: #0041d0;
+}
+
+.wf-p1-dnd-item.output {
+  border-color: #ff0072;
+}
+
+@media screen and (min-width: 768px) {
+  .wf-p1-dnd {
+    flex-direction: row;
+  }
+
+  .wf-p1-dnd-aside {
+    width: 20%;
+    max-width: 180px;
+  }
+}
+
+/* EasyConnect */
+.wf-p1-easy-node {
+  position: relative;
+}
+
+.wf-p1-easy-node::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  height: 20px;
+  width: 40px;
+  transform: translate(-50%, 0);
+  background: #d6d5e6;
+  z-index: 10;
+  border-radius: 4px;
+  border: 2px solid #222138;
+  pointer-events: none;
+}
+
+.wf-p1-easy-node-body {
+  width: 150px;
+  height: 80px;
+  border: 3px solid #111;
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: 700;
+  color: #111;
+}
+
+.wf-p1-easy-node .wasm-flow__handle.wf-p1-easy-handle {
+  width: 100%;
+  height: 100%;
+  background: blue;
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 0;
+  transform: none;
+  border: none;
+  opacity: 0;
+}
+
+/* Edges CSS variables + CustomEdge3 animation */
+.wf-p1-edges .wasm-flow {
+  --xy-edge-stroke-width: 1;
+  --xy-edge-stroke: #00ff00;
+}
+
+@keyframes wf-p1-edge-dash {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.wf-p1-edges .wasm-flow__edge-custom3 {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: wf-p1-edge-dash 1s linear forwards;
+}
+
+/* FloatingEdges */
+.wf-p1-floating-edges {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.wf-p1-floating-edges .wasm-flow__handle {
+  opacity: 0;
+}
+
+/* Intersection */
+.wf-p1-intersection .wasm-flow__node.highlight {
+  background-color: #ff5050;
+  color: #fff;
+  border-color: #dc2626;
+}
+
+/* Layouting */
+.wf-p1-layouting {
+  flex-grow: 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}

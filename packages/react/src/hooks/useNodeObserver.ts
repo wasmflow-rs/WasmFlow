@@ -59,12 +59,20 @@ export function useNodeObserver({
       }
     }
 
-    // Immediately measure when uninitialized or when `measured` was cleared (ensures
-    // jsdom and non-firing observers still initialize cleanly without a race).
-    if (!isInitialized || measuredCleared) {
+    // Batch initial unmeasured mounts in NodeRenderer so onNodesChange receives one batch;
+    // flush subsequent re-measurements immediately so controlled updates & spies stay synchronous.
+    if (measuredCleared) {
       store.updateNodeInternals(
         new Map([[node.id, { id: node.id, nodeElement: el, force: true }]]),
       );
+    } else if (!isInitialized) {
+      if (!store.nodesStore.getState().nodesInitialized) {
+        store.enqueueMeasurement({ id: node.id, nodeElement: el, force: true });
+      } else {
+        store.updateNodeInternals(
+          new Map([[node.id, { id: node.id, nodeElement: el, force: true }]]),
+        );
+      }
     }
   }, [
     isInitialized,

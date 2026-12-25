@@ -43,6 +43,7 @@ export class WasmDrag {
   private aborted = false;
   private activeTouchPointers = new Set<number>();
   private boundDoc: Document | ShadowRoot | null = null;
+  private cleanupSuppressClick: (() => void) | null = null;
 
   constructor(
     private domNode: HTMLElement,
@@ -227,13 +228,26 @@ export class WasmDrag {
   }
 
   private suppressNextClick(sourceEvent: PointerEvent): void {
+    this.cleanupSuppressClick?.();
     const view = sourceEvent.view ?? window;
     const handler = (clickEvent: MouseEvent) => {
+      const target = clickEvent.target as globalThis.Node | null;
+      const path = clickEvent.composedPath?.() ?? [];
+      const hitNode = path.length > 0 ? path.includes(this.domNode) : this.domNode.contains(target);
+      if (!hitNode) {
+        return;
+      }
       clickEvent.preventDefault();
       clickEvent.stopImmediatePropagation();
+      this.cleanupSuppressClick?.();
     };
     view.addEventListener('click', handler, { capture: true });
-    setTimeout(() => view.removeEventListener('click', handler, { capture: true }), 0);
+    const timer = setTimeout(() => this.cleanupSuppressClick?.(), 0);
+    this.cleanupSuppressClick = () => {
+      clearTimeout(timer);
+      view.removeEventListener('click', handler, { capture: true });
+      this.cleanupSuppressClick = null;
+    };
   }
 
   private onPointerUp = (event: PointerEvent): void => {
@@ -252,7 +266,9 @@ export class WasmDrag {
     };
 
     const target = event.target as globalThis.Node | null;
-    const releasedOutside = !(event.composedPath?.().includes(this.domNode) ?? this.domNode.contains(target));
+    const path = event.composedPath?.() ?? [];
+    const releasedOutside =
+      path.length > 0 ? !path.includes(this.domNode) : !this.domNode.contains(target);
 
     if (releasedOutside || this.moved) {
       this.suppressNextClick(event);
@@ -272,6 +288,7 @@ export class WasmDrag {
   destroy(): void {
     this.stopAutoPan();
     this.detachDocListeners();
+    this.cleanupSuppressClick?.();
     this.domNode.removeEventListener('pointerdown', this.onPointerDown);
     this.domNode.removeEventListener('touchstart', this.onTouchStart);
   }

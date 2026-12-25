@@ -1,5 +1,0 @@
-import type { ControlButtonProps } from './types.js';
-declare const ControlButton: import("svelte").Component<ControlButtonProps, {}, "">;
-type ControlButton = ReturnType<typeof ControlButton>;
-export default ControlButton;
-//# sourceMappingURL=ControlButton.svelte.d.ts.map

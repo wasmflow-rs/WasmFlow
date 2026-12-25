@@ -12,6 +12,7 @@ import {
   ConnectionLineType,
   ConnectionMode,
   defaultAriaLabelConfig,
+  getHostForElement,
   infiniteExtent,
   PanOnScrollMode,
   SelectionMode,
@@ -58,31 +59,66 @@ import type { Edge, Node, WasmFlowProps } from './types';
 const DEFAULT_NODE_ORIGIN: NodeOrigin = [0, 0];
 const DEFAULT_SNAP_GRID: SnapGrid = [15, 15];
 
-function useResolvedColorMode(mode: WasmFlowProps['colorMode'] = 'light'): 'light' | 'dark' {
-  const [resolved, setResolved] = useState<'light' | 'dark'>(mode === 'dark' ? 'dark' : 'light');
+function useResolvedColorMode(mode: WasmFlowProps['colorMode']): 'light' | 'dark' {
+  const readMode = (): 'light' | 'dark' => {
+    if (mode === 'light' || mode === 'dark') {
+      return mode;
+    }
+    if (typeof document !== 'undefined') {
+      const htmlTheme = document.documentElement.getAttribute('data-theme');
+      if (htmlTheme === 'dark' || htmlTheme === 'light') {
+        return htmlTheme;
+      }
+    }
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    return 'light';
+  };
+
+  const [resolved, setResolved] = useState<'light' | 'dark'>(readMode);
 
   useEffect(() => {
     if (mode === 'light' || mode === 'dark') {
       setResolved(mode);
       return;
     }
-    if (typeof window === 'undefined' || !window.matchMedia) {
-      setResolved('light');
-      return;
-    }
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const sync = () => setResolved(mq.matches ? 'dark' : 'light');
+    const sync = () => setResolved(readMode());
     sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
+
+    const mq =
+      typeof window !== 'undefined' && window.matchMedia
+        ? window.matchMedia('(prefers-color-scheme: dark)')
+        : null;
+    mq?.addEventListener('change', sync);
+
+    const observer =
+      typeof MutationObserver !== 'undefined' && typeof document !== 'undefined'
+        ? new MutationObserver(sync)
+        : null;
+    observer?.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+
+    return () => {
+      mq?.removeEventListener('change', sync);
+      observer?.disconnect();
+    };
   }, [mode]);
 
   return resolved;
 }
 
 function NodeRenderer({ onlyRenderVisibleElements }: { onlyRenderVisibleElements: boolean }) {
+  const store = useStoreApi();
   const visibleNodeIds = useVisibleNodeIds(onlyRenderVisibleElements);
   const resizeObserver = useResizeObserver();
+
+  useEffect(() => {
+    store.flushPendingMeasurements();
+  });
+
   return (
     <div
       className="wasm-flow__nodes"
@@ -367,6 +403,8 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
   const instance = useWasmFlow<NodeType, EdgeType>();
   const rootRef = useRef<HTMLDivElement>(null);
   const paneRef = useRef<HTMLDivElement>(null);
+  const defaultNodesAppliedRef = useRef(false);
+  const defaultEdgesAppliedRef = useRef(false);
   const selectionStartRef = useRef<{
     startX: number;
     startY: number;
@@ -420,6 +458,16 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
     [ariaLabelConfig],
   );
 
+  // Sync interactive flags only when their props change so <Controls /> lock toggle persists.
+  useIsomorphicLayoutEffect(() => {
+    store.optionsStore.setState({
+      nodesDraggable,
+      nodesConnectable,
+      elementsSelectable,
+    });
+    store.syncEngineOptions();
+  }, [nodesDraggable, nodesConnectable, elementsSelectable, store]);
+
   // Sync store options synchronously before child effects run.
   useIsomorphicLayoutEffect(() => {
     store.optionsStore.setState({
@@ -436,12 +484,9 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
       nodeOrigin,
       snapToGrid,
       snapGrid,
-      nodesDraggable,
-      nodesConnectable,
       nodesFocusable,
       edgesFocusable,
       edgesReconnectable: edgesReconnectable ?? Boolean(onReconnect),
-      elementsSelectable,
       selectNodesOnDrag,
       elevateNodesOnSelect,
       elevateEdgesOnSelect,
@@ -527,7 +572,8 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
   useIsomorphicLayoutEffect(() => {
     if (nodes !== undefined) {
       store.setNodes(nodes);
-    } else if (defaultNodes !== undefined && store.nodesStore.getState().version === 0) {
+    } else if (defaultNodes !== undefined && !defaultNodesAppliedRef.current) {
+      defaultNodesAppliedRef.current = true;
       store.setNodes(defaultNodes);
     }
   }, [nodes, defaultNodes, store]);
@@ -535,48 +581,19 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
   useIsomorphicLayoutEffect(() => {
     if (edges !== undefined) {
       store.setEdges(edges);
-    } else if (defaultEdges !== undefined && store.edgesStore.getState().version === 0) {
+    } else if (defaultEdges !== undefined && !defaultEdgesAppliedRef.current) {
+      defaultEdgesAppliedRef.current = true;
       store.setEdges(defaultEdges);
     }
   }, [edges, defaultEdges, store]);
 
-  // Mount DOM refs and zero-D3 WasmPanZoom controller
-  useEffect(() => {
-    const root = rootRef.current;
-    const pane = paneRef.current;
-    if (!root || !pane) {
-      return;
-    }
-    const pz = new WasmPanZoom(pane, store.engine);
-    if (defaultViewport) {
-      const vp = store.engine.setViewport(defaultViewport) as {
-        x: number;
-        y: number;
-        zoom: number;
-      };
-      store.setViewportState(vp);
-    }
-    store.optionsStore.setState({ domNode: root, paneNode: pane, panZoom: pz });
-    store.flushQueuedFitView(store.nodesStore.getState().nodesInitialized);
-
-    return () => {
-      pz.destroy();
-      store.optionsStore.setState({ panZoom: null });
-    };
-  }, [store]);
-
-  // Keep WasmPanZoom options synced
-  useEffect(() => {
-    const pz = store.optionsStore.getState().panZoom;
-    if (!pz) {
-      return;
-    }
+  const applyPanZoomOptions = (pz: WasmPanZoom) => {
     pz.update({
       noWheelClassName,
       noPanClassName,
-      userSelectionActive: userSelectionActive || selectionActive,
+      userSelectionActive,
       panOnScroll,
-      panOnDrag: panKeyPressed ? true : selectionActive ? false : panOnDrag,
+      panOnDrag: panKeyPressed ? true : panOnDrag,
       panOnScrollMode,
       panOnScrollSpeed,
       preventScrolling,
@@ -585,6 +602,7 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
       zoomOnDoubleClick,
       panActivationKeyPressed: panKeyPressed,
       zoomActivationKeyPressed: zoomKeyPressed,
+      selectionActive,
       connectionInProgress,
       paneDragThreshold,
       lib: 'wasm',
@@ -608,28 +626,49 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
         onPaneContextMenu?.(e);
       },
     });
-  });
-
-  // Box selection handlers
-  const onPanePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'touch' && panOnDrag !== false && !selPressed) {
-      return;
-    }
-    if (!selectionActive || e.button !== 0 || e.target !== paneRef.current) {
-      return;
-    }
-    const rect = paneRef.current.getBoundingClientRect();
-    const startX = e.clientX - rect.left;
-    const startY = e.clientY - rect.top;
-    selectionStartRef.current = { startX, startY, rect, started: false };
-    store.selectionStore.setState({
-      userSelectionActive: false,
-      userSelectionRect: { x: startX, y: startY, width: 0, height: 0, startX, startY },
-    });
-    e.currentTarget.setPointerCapture?.(e.pointerId);
   };
 
-  const onPanePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+  // Mount DOM refs and zero-D3 WasmPanZoom controller
+  useEffect(() => {
+    const root = rootRef.current;
+    const pane = paneRef.current;
+    if (!root || !pane) {
+      return;
+    }
+    const pz = new WasmPanZoom(pane, store.engine);
+    applyPanZoomOptions(pz);
+    if (defaultViewport) {
+      const vp = store.engine.setViewport(defaultViewport) as {
+        x: number;
+        y: number;
+        zoom: number;
+      };
+      store.setViewportState(vp);
+    }
+    store.optionsStore.setState({ domNode: root, paneNode: pane, panZoom: pz });
+    store.flushQueuedFitView(store.nodesStore.getState().nodesInitialized);
+
+    return () => {
+      pz.destroy();
+      store.optionsStore.setState({ panZoom: null });
+    };
+  }, [store]);
+
+  // Keep WasmPanZoom options synced
+  useEffect(() => {
+    const pz = store.optionsStore.getState().panZoom;
+    if (!pz) {
+      return;
+    }
+    applyPanZoomOptions(pz);
+  });
+
+  // Box selection handlers (move/up bound on host Document/ShadowRoot so drags released outside pane still finish)
+  const cleanupSelectionRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => () => cleanupSelectionRef.current?.(), []);
+
+  const handlePanePointerMove = (e: PointerEvent) => {
     const start = selectionStartRef.current;
     if (!start) {
       return;
@@ -642,7 +681,7 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
         return;
       }
       start.started = true;
-      onSelectionStart?.(e);
+      onSelectionStart?.(e as unknown as ReactPointerEvent<HTMLDivElement>);
     }
 
     const selRect: SelectionRect = {
@@ -664,14 +703,16 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
     store.addSelectedNodes(ids);
   };
 
-  const onPanePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+  const handlePanePointerUp = (e: PointerEvent) => {
     const start = selectionStartRef.current;
     if (!start) {
       return;
     }
     selectionStartRef.current = null;
+    cleanupSelectionRef.current?.();
+    cleanupSelectionRef.current = null;
     try {
-      e.currentTarget.releasePointerCapture?.(e.pointerId);
+      paneRef.current?.releasePointerCapture?.(e.pointerId);
     } catch {
       // ignore if capture was already released
     }
@@ -680,14 +721,61 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
       userSelectionRect: null,
     });
     if (start.started) {
-      onSelectionEnd?.(e);
+      onSelectionEnd?.(e as unknown as ReactPointerEvent<HTMLDivElement>);
     }
+  };
+
+  const onPanePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch' && panOnDrag !== false && !selPressed) {
+      return;
+    }
+    if (!selectionActive || e.button !== 0 || e.target !== paneRef.current) {
+      return;
+    }
+    cleanupSelectionRef.current?.();
+    const pane = paneRef.current;
+    const rect = pane.getBoundingClientRect();
+    const startX = e.clientX - rect.left;
+    const startY = e.clientY - rect.top;
+    selectionStartRef.current = { startX, startY, rect, started: false };
+    store.selectionStore.setState({
+      userSelectionActive: false,
+      userSelectionRect: { x: startX, y: startY, width: 0, height: 0, startX, startY },
+    });
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+
+    const host = getHostForElement(pane);
+    const onMove = (ev: Event) => handlePanePointerMove(ev as PointerEvent);
+    const onUp = (ev: Event) => handlePanePointerUp(ev as PointerEvent);
+    host.addEventListener('pointermove', onMove);
+    host.addEventListener('pointerup', onUp);
+    host.addEventListener('pointercancel', onUp);
+    cleanupSelectionRef.current = () => {
+      host.removeEventListener('pointermove', onMove);
+      host.removeEventListener('pointerup', onUp);
+      host.removeEventListener('pointercancel', onUp);
+    };
   };
 
   const handlePaneClick = (e: ReactMouseEvent<HTMLDivElement>) => {
     if (e.target === paneRef.current) {
       store.unselectNodesAndEdges();
-      store.updateConnectionClickStart(null);
+      if (store.connectionStore.getState().clickStartHandle) {
+        const opts = store.optionsStore.getState();
+        store.updateConnectionClickStart(null);
+        opts.onClickConnectEnd?.(e.nativeEvent, {
+          isValid: null,
+          from: null,
+          fromHandle: null,
+          fromPosition: null,
+          fromNode: null,
+          to: null,
+          toHandle: null,
+          toPosition: null,
+          toNode: null,
+          pointer: null,
+        });
+      }
       onPaneClick?.(e);
     }
   };
@@ -764,9 +852,6 @@ function GraphView<NodeType extends Node = Node, EdgeType extends Edge = Edge>(
             ref={paneRef}
             className={paneClasses}
             onPointerDown={onPanePointerDown}
-            onPointerMove={onPanePointerMove}
-            onPointerUp={onPanePointerUp}
-            onPointerCancel={onPanePointerUp}
             onClick={handlePaneClick}
             onContextMenu={handlePaneContextMenu}
             onWheelCapture={handlePaneWheel}

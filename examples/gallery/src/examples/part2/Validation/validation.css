@@ -1,0 +1,135 @@
+.wf-p2-validation .wasm-flow__node {
+  width: 150px;
+  border-radius: 5px;
+  padding: 10px;
+  color: #555;
+  border: 1px solid #ddd;
+  text-align: center;
+  font-size: 12px;
+}
+
+.wf-p2-validation .wasm-flow__node-customnode {
+  background: #e6e6e9;
+  border: 1px solid #ddd;
+}
+
+.wf-p2-validation .wasm-flow__node-custominput {
+  background: #fff;
+}
+
+.wf-p2-validation .wasm-flow__handle {
+  --handle-type: '';
+  --connectable: '';
+  --connectable-start: '';
+  --connectable-end: '';
+  --click-connecting: '';
+  --connecting-from: '';
+  --connecting-to: '';
+  --valid: '';
+  --connection-indicator: '';
+  width: 12px;
+  height: 12px;
+  background: #94a3b8;
+  border: 2px solid #475569;
+}
+
+.wf-p2-validation .wasm-flow__handle::after {
+  content: var(--handle-type) var(--connectable) var(--connectable-start) var(--connectable-end)
+    var(--click-connecting) var(--connecting-from) var(--connecting-to) var(--valid)
+    var(--connection-indicator);
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 170px;
+  padding: 4px;
+  border-radius: 4px;
+  background: #fff;
+  color: #334155;
+  font: 9px/1.4 monospace;
+  text-align: center;
+  pointer-events: none;
+}
+
+.wf-p2-validation .wasm-flow__handle.source {
+  --handle-type: 'source ';
+  border-radius: 50%;
+}
+
+.wf-p2-validation .wasm-flow__handle.target {
+  --handle-type: 'target ';
+  border-radius: 2px;
+}
+
+.wf-p2-validation .wasm-flow__handle.target::after {
+  top: auto;
+  bottom: 18px;
+}
+
+.wf-p2-validation .wasm-flow__handle.connectable {
+  --connectable: 'connectable ';
+  border-color: #0f172a;
+}
+
+.wf-p2-validation .wasm-flow__handle.connectablestart {
+  --connectable-start: 'connectablestart ';
+  border-left-color: #2563eb;
+}
+
+.wf-p2-validation .wasm-flow__handle.connectableend {
+  --connectable-end: 'connectableend ';
+  border-right-color: #d97706;
+}
+
+.wf-p2-validation .wasm-flow__handle.connectionindicator {
+  --connection-indicator: 'connectionindicator ';
+  outline: 2px solid #06b6d4;
+  outline-offset: 3px;
+}
+
+.wf-p2-validation .wasm-flow__handle.clickconnecting {
+  --click-connecting: 'clickconnecting ';
+  box-shadow: 0 0 0 7px #c4b5fd;
+}
+
+.wf-p2-validation .wasm-flow__handle.connectingfrom {
+  --connecting-from: 'connectingfrom ';
+  background: #3b82f6;
+}
+
+.wf-p2-validation .wasm-flow__handle.connectingto {
+  --connecting-to: 'connectingto ';
+  background: #ff6060;
+}
+
+.wf-p2-validation .wasm-flow__handle.valid {
+  --valid: 'valid ';
+  background: #55dd99;
+}
+
+.wf-p2-validation .valid .wasm-flow__connection-path {
+  stroke: #55dd99;
+}
+
+.wf-p2-validation .invalid .wasm-flow__connection-path {
+  stroke: #ff6060;
+}
+
+.wf-p2-validation-status {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  background: var(--surface, #fff);
+  color: var(--text, #111827);
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.wf-p2-validation .wasm-flow__attribution {
+  opacity: 0;
+}

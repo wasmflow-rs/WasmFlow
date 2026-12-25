@@ -1,0 +1,27 @@
+.wasm-flow.wf-p2-touch-device .wasm-flow__handle {
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  background-color: #9f7aea;
+}
+
+.wf-p2-touch-device .wasm-flow__handle-right {
+  --wf-p2-touch-translate: translate(50%, -50%);
+}
+
+.wf-p2-touch-device .wasm-flow__handle-left {
+  --wf-p2-touch-translate: translate(-50%, -50%);
+}
+
+@keyframes wf-p2-touch-bounce {
+  0% {
+    transform: var(--wf-p2-touch-translate) scale(1);
+  }
+  50% {
+    transform: var(--wf-p2-touch-translate) scale(1.1);
+  }
+}
+
+.wasm-flow.wf-p2-touch-device .wasm-flow__handle.clickconnecting {
+  animation: wf-p2-touch-bounce 1600ms infinite ease-in;
+}
