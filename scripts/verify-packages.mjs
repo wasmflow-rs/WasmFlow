@@ -163,6 +163,10 @@ function verifyNpmPackage(dirName) {
 
   const packedFiles = new Set((packInfo.files ?? []).map((entry) => entry.path));
 
+  if (!packedFiles.has('README.md')) {
+    errors.push('README.md missing from tarball');
+  }
+
   for (const ref of collectManifestReferencedFiles(pkgJson)) {
     if (!packedFiles.has(ref)) {
       errors.push(`manifest-referenced file missing from tarball: ${ref}`);
@@ -226,6 +230,9 @@ function verifyRustCrate(crateName) {
     }
     if (!files.includes('src/lib.rs')) {
       errors.push('src/lib.rs missing from cargo package --list');
+    }
+    if (!files.includes('README.md')) {
+      errors.push('README.md missing from cargo package --list');
     }
   } catch (err) {
     const stderr = err?.stderr ? ` (${String(err.stderr).trim()})` : '';
