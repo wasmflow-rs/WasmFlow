@@ -1,6 +1,6 @@
 {
   "name": "@wasmflow-rs/svelte",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Full-parity Svelte 5 bindings for WasmFlow backed by Rust/WASM",
   "license": "MIT",
   "repository": {
