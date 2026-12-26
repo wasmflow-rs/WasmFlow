@@ -8,6 +8,7 @@ const argv = process.argv.slice(2);
 const flags = new Set(argv);
 
 const isPublish = flags.has('--publish');
+const allowDirty = flags.has('--allow-dirty');
 const skipCi = flags.has('--skip-ci');
 const skipE2e = flags.has('--skip-e2e') || process.env.SKIP_E2E === '1';
 const online = flags.has('--online');
@@ -69,7 +70,7 @@ console.log(
   `[release:local] Mode: ${isPublish ? 'PUBLISH' : 'DRY-RUN'} | Scope: ${only ?? 'cargo+npm'} | Network: ${useOffline ? 'offline' : 'online'}`,
 );
 
-if (isPublish) {
+if (isPublish && !allowDirty) {
   const status = spawnSync('git', ['status', '--porcelain'], {
     cwd: rootDir,
     env,
@@ -99,11 +100,21 @@ if (!skipCi) {
 
 if (isPublish) {
   if (runCargo) {
-    run('Publish wasmflow-core', cargoBin, ['publish', '--locked', '-p', 'wasmflow-core']);
-    run('Publish wasmflow-wasm', cargoBin, ['publish', '--locked', '-p', 'wasmflow-wasm']);
+    const cargoPublishArgs = ['publish', '--workspace', '--locked'];
+    if (allowDirty) {
+      cargoPublishArgs.push('--allow-dirty');
+    }
+    run('Publish Rust crates', cargoBin, cargoPublishArgs);
   }
   if (runNpm) {
-    run('Publish npm packages', pnpmBin, ['--filter', './packages/*', 'publish', '--access', 'public']);
+    run('Publish npm packages', pnpmBin, [
+      '--filter',
+      './packages/*',
+      'publish',
+      '--access',
+      'public',
+      '--no-git-checks',
+    ]);
   }
   console.log('\n[release:local] Publish completed.');
 } else {

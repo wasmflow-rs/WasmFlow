@@ -114,8 +114,7 @@ jobs:
             echo "::notice::CARGO_REGISTRY_TOKEN secret is not set; skipping crates.io publish."
             exit 0
           fi
-          cargo publish --locked -p wasmflow-core
-          cargo publish --locked -p wasmflow-wasm
+          cargo publish --workspace --locked
 
       - name: Dry-run npm package publish
         if: github.event_name == 'workflow_dispatch' && inputs.dry_run
