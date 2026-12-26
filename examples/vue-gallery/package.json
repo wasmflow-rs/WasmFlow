@@ -1,6 +1,6 @@
 {
-  "name": "@wasmflow/vue-gallery",
-  "version": "0.1.0",
+  "name": "@wasmflow-rs/vue-gallery",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,8 +10,8 @@
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
-    "@wasmflow/vue": "workspace:*",
-    "@wasmflow/system": "workspace:*",
+    "@wasmflow-rs/vue": "workspace:*",
+    "@wasmflow-rs/system": "workspace:*",
     "vue": "^3.5.13"
   },
   "devDependencies": {

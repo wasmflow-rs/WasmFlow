@@ -28,7 +28,7 @@ export default defineConfig({
       fileName: () => 'index.mjs',
     },
     rollupOptions: {
-      external: ['vue', '@vue/reactivity', '@wasmflow/system'],
+      external: ['vue', '@vue/reactivity', '@wasmflow-rs/system'],
     },
   },
 });

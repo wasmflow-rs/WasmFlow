@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { PanelPosition } from '@wasmflow/system';
+import type { PanelPosition } from '@wasmflow-rs/system';
 import { computed } from 'vue';
 
 const props = withDefaults(

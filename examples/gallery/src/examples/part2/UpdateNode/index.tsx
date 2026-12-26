@@ -7,7 +7,7 @@ import {
   useReactFlow,
   type Edge,
   type Node,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 import './updatenode.css';
 

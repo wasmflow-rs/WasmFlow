@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import type { ConnectionMode } from '@wasmflow/system';
+import type { ConnectionMode } from '@wasmflow-rs/system';
 import { useOptionsStore, useShallow } from '../hooks/storeHooks';
 
 export type HandleConfig = {

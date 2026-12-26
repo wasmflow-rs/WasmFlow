@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Controls, MiniMap, Position, VueFlow, type Edge, type Node } from '@wasmflow/vue';
+import { Controls, MiniMap, Position, VueFlow, type Edge, type Node } from '@wasmflow-rs/vue';
 import { markRaw, ref, shallowRef } from 'vue';
 import ColorSelectorNode from './ColorSelectorNode.vue';
 

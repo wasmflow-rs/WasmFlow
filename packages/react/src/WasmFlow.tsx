@@ -22,7 +22,7 @@ import {
   type Rect,
   type SelectionRect,
   type SnapGrid,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import { builtinNodeTypes } from './components/Nodes';
 import { builtinEdgeTypes } from './components/Edges';
 import { NodeWrapper } from './components/NodeWrapper';

@@ -1,4 +1,4 @@
-import type { Align, Position } from '@wasmflow/system';
+import type { Align, Position } from '@wasmflow-rs/system';
 
 export interface NodeToolbarProps {
   nodeId?: string | string[];

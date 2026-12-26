@@ -13,7 +13,7 @@ const baseNodes: Node[] = [
   { id: '2', position: { x: 300, y: 100 }, data: { label: 'Two' }, measured: { width: 100, height: 40 } },
 ];
 
-describe('@wasmflow/vue node interactions', () => {
+describe('@wasmflow-rs/vue node interactions', () => {
   it('drags a node and emits nodeDragStart, nodeDrag, and nodeDragStop', async () => {
     const onDragStart = vi.fn();
     const onDrag = vi.fn();

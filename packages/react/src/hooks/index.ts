@@ -20,7 +20,7 @@ import {
   type Viewport,
   type ViewportHelperFunctionOptions,
   type XYPosition,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import { useNodeId, useStoreApi } from '../contexts';
 import { useBatchContext } from '../components/BatchProvider';
 import { isEdge, isNode, type ElementDataSnapshot } from '../utils/general';

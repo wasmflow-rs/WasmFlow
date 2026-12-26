@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { NodeToolbar, useNodes } from '@wasmflow/svelte';
+  import { NodeToolbar, useNodes } from '@wasmflow-rs/svelte';
 
   const nodes = useNodes();
 

@@ -5,7 +5,7 @@ import type {
   OnResizeEnd,
   OnResizeStart,
   ShouldResize,
-} from '@wasmflow/svelte';
+} from '@wasmflow-rs/svelte';
 
 export type ResizeNodeData = {
   minWidth?: number;

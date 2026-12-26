@@ -1063,7 +1063,7 @@ function main() {
   const wasmBytes = readFileSync(WASM_PATH);
   const wasmBinaryBytes = statSync(WASM_PATH).size;
 
-  // Initialize @wasmflow/system wrapper state and retrieve WebAssembly.Memory from pkg initSync.
+  // Initialize @wasmflow-rs/system wrapper state and retrieve WebAssembly.Memory from pkg initSync.
   initWasmSync(wasmBytes);
   const pkgExports = initPkgSync({ module: wasmBytes });
   const wasmMemory = pkgExports.memory;

@@ -13,8 +13,8 @@ import {
   type Edge,
   type Node,
   type NodeProps,
-} from '@wasmflow/react';
-import '@wasmflow/react/style.css';
+} from '@wasmflow-rs/react';
+import '@wasmflow-rs/react/style.css';
 
 type CustomNodeData = { label: string };
 type AppNode = Node<CustomNodeData>;

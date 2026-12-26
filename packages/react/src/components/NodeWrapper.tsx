@@ -14,7 +14,7 @@ import {
   type NodeChange,
   type NodeDragItem,
   type Rect,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import { NodeIdContext, useStoreApi } from '../contexts';
 import {
   useInternalNode,

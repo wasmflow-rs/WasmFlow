@@ -1,5 +1,5 @@
 import { computed } from 'vue';
-import type { HandleType } from '@wasmflow/system';
+import type { HandleType } from '@wasmflow-rs/system';
 import type { VueFlowState } from '../types';
 
 export function handleKey(nodeId: string, handleId: string | null | undefined, type: HandleType): string {

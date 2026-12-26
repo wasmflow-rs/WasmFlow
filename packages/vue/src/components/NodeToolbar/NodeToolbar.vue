@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { getNodeToolbarTransform, Position } from '@wasmflow/system';
+import { getNodeToolbarTransform, Position } from '@wasmflow-rs/system';
 import { computed, type CSSProperties } from 'vue';
 import { storeToRefs, useNodeId, useVueFlow, useVueFlowStore } from '../../composables';
 import type { InternalNode } from '../../types';

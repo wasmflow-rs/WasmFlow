@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Handle, NodeToolbar, Position, type NodeProps } from '@wasmflow/svelte';
+  import { Handle, NodeToolbar, Position, type NodeProps } from '@wasmflow-rs/svelte';
   import type { ToolbarNode } from './types';
 
   let { data }: NodeProps<ToolbarNode> = $props();

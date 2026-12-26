@@ -1,4 +1,4 @@
-import { WasmFlow, WasmFlowProvider, type ColorMode } from '@wasmflow/react';
+import { WasmFlow, WasmFlowProvider, type ColorMode } from '@wasmflow-rs/react';
 
 import {
   useAppDispatch,

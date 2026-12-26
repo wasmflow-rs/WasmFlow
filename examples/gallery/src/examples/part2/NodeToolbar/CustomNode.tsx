@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Handle, NodeToolbar, Position, type Align, type Node, type NodeProps } from '@wasmflow/react';
+import { Handle, NodeToolbar, Position, type Align, type Node, type NodeProps } from '@wasmflow-rs/react';
 
 export type ToolbarNode = Node<{
   label: string;

@@ -1,4 +1,4 @@
-import type { HandleType, NodeConnection } from '@wasmflow/system';
+import type { HandleType, NodeConnection } from '@wasmflow-rs/system';
 import { computed, shallowRef, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from 'vue';
 import { ErrorCode, VueFlowError } from '../utils/errors';
 import { areConnectionMapsEqual, getConnectionLookupKey, handleConnectionChange } from '../utils/system-helpers';

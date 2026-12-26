@@ -8,8 +8,8 @@
     BackgroundVariant,
     type Node,
     type Edge,
-  } from '@wasmflow/svelte';
-  import '@wasmflow/svelte/style.css';
+  } from '@wasmflow-rs/svelte';
+  import '@wasmflow-rs/svelte/style.css';
   import CustomNode from './CustomNode.svelte';
 
   let ready = $state(false);

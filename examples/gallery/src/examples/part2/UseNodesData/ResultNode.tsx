@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Handle, Position, useNodeConnections, useNodesData } from '@wasmflow/react';
+import { Handle, Position, useNodeConnections, useNodesData } from '@wasmflow-rs/react';
 import { isTextNode, type MyNode } from '.';
 
 function ResultNode() {

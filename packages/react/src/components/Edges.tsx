@@ -7,7 +7,7 @@ import {
   getStraightPath,
   type Position,
   type Rect,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import type { BaseEdgeProps, EdgeProps, EdgeTextProps } from '../types';
 
 const defaultLabelBgPadding: [number, number] = [2, 4];

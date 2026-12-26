@@ -30,7 +30,7 @@ import type {
   WasmPanZoom,
   XYPosition,
   ZIndexMode,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 
 import type {
   DefaultEdgeOptions,
@@ -153,7 +153,7 @@ export type SvelteFlowStore<
     ariaLabelConfig: AriaLabelConfig;
     ariaLiveMessage: string;
     proOptions?: ProOptions;
-    connection: import('@wasmflow/system').ConnectionState<InternalNode<NodeType>>;
+    connection: import('@wasmflow-rs/system').ConnectionState<InternalNode<NodeType>>;
     clickStartHandle: { nodeId: string; id: string | null; type: HandleType } | null;
     selectionRect: SelectionRect | null;
     selectionRectMode: string | null;
@@ -209,9 +209,9 @@ export type SvelteFlowStore<
     setMaxZoom: (maxZoom: number) => void;
     setTranslateExtent: (extent: CoordinateExtent) => void;
     fitView: (options?: FitViewOptions<NodeType>) => Promise<boolean>;
-    fitBounds: (bounds: Rect, options?: ViewportHelperFunctionOptions & { padding?: import('@wasmflow/system').Padding }) => Promise<boolean>;
+    fitBounds: (bounds: Rect, options?: ViewportHelperFunctionOptions & { padding?: import('@wasmflow-rs/system').Padding }) => Promise<boolean>;
     setCenter: (x: number, y: number, options?: SetCenterOptions) => Promise<boolean>;
-    updateNodePositions: (dragItems: import('@wasmflow/system').NodeDragItem[], dragging?: boolean) => void;
+    updateNodePositions: (dragItems: import('@wasmflow-rs/system').NodeDragItem[], dragging?: boolean) => void;
     updateNodeMeasurements: (items: MeasurementBatchItem[]) => void;
     updateNodeInternals: (updates: Map<string, InternalNodeUpdate>) => void;
     refreshVisibility: () => void;
@@ -223,7 +223,7 @@ export type SvelteFlowStore<
     handleEdgeSelection: (id: string) => void;
     moveSelectedNodes: (direction: XYPosition, factor: number) => void;
     panBy: (delta: XYPosition) => Promise<boolean>;
-    updateConnection: (state: import('@wasmflow/system').ConnectionState<InternalNode<NodeType>>) => void;
+    updateConnection: (state: import('@wasmflow-rs/system').ConnectionState<InternalNode<NodeType>>) => void;
     cancelConnection: () => void;
     getNodeConnections: (params: {
       nodeId: string;

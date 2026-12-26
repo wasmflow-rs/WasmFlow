@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { ConnectionLineProps } from '@wasmflow/vue';
+import type { ConnectionLineProps } from '@wasmflow-rs/vue';
 
 defineOptions({ inheritAttrs: false });
 

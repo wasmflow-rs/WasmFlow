@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { getEventPosition, SelectionMode, type SelectionRect } from '@wasmflow/system';
+import { getEventPosition, SelectionMode, type SelectionRect } from '@wasmflow-rs/system';
 import { computed, shallowRef } from 'vue';
 import { storeToRefs, useVueFlow, useVueFlowStore } from '../../composables';
 import { getNodesInside } from '../../utils/system-helpers';

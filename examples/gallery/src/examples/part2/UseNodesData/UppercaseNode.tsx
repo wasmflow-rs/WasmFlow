@@ -6,7 +6,7 @@ import {
   useNodesData,
   useReactFlow,
   type NodeProps,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 import type { MyNode, UppercaseNodeType } from '.';
 
 function UppercaseNode({ id }: NodeProps<UppercaseNodeType>) {

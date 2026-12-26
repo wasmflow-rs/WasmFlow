@@ -1,4 +1,4 @@
-import { pointToRendererPoint } from '@wasmflow/system';
+import { pointToRendererPoint } from '@wasmflow-rs/system';
 import { computed, type ComputedRef } from 'vue';
 import type { InternalNode, Node, VueConnectionState } from '../types';
 import { storeToRefs } from './storeToRefs';

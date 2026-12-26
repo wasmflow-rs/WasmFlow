@@ -4,7 +4,7 @@ import {
   startHandleConnection,
   type Connection,
   type HandleType,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import { isRef, toRaw, type MaybeRefOrGetter } from 'vue';
 import type { InternalNode, MouseTouchEvent, VueFinalConnectionState, VueIsValidConnection } from '../types';
 import { useVueFlow } from './useVueFlow';

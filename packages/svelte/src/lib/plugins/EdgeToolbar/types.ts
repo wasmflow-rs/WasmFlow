@@ -1,4 +1,4 @@
-import type { EdgeToolbarAlignX, EdgeToolbarAlignY } from '@wasmflow/system';
+import type { EdgeToolbarAlignX, EdgeToolbarAlignY } from '@wasmflow-rs/system';
 import type { Snippet } from 'svelte';
 import type { ClassValue, HTMLAttributes } from 'svelte/elements';
 

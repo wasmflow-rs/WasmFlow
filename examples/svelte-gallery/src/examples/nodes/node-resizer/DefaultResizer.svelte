@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Handle, NodeResizer, Position, type NodeProps } from '@wasmflow/svelte';
+  import { Handle, NodeResizer, Position, type NodeProps } from '@wasmflow-rs/svelte';
   import type { ResizeNode } from './types';
   import { resizerStore } from './store.svelte';
 

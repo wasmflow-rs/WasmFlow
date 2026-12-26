@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getEdgeToolbarTransform } from '@wasmflow/system';
+  import { getEdgeToolbarTransform } from '@wasmflow-rs/system';
   import { createPortalAttachment } from '../../actions/portal/index.js';
   import { getEdgeIdContext, useSvelteFlowStore } from '../../store/index.js';
   import { mergeStyles } from '../../utils/index.js';

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Handle, Position } from '@wasmflow/svelte';
+  import { Handle, Position } from '@wasmflow-rs/svelte';
 
   let text = $state('some default text');
 </script>

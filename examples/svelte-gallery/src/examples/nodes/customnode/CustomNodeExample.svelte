@@ -10,7 +10,7 @@
     type Edge,
     type Node,
     type NodeTypes,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
   import CustomNode from './CustomNode.svelte';
   import { customNodeBg } from './state.svelte';
   import type { ExampleProps } from '../../types';

@@ -44,7 +44,7 @@ type CustomNode = Node<CustomNodeData, 'custom'>;
 type CustomEdgeData = { weight: number; channel: 'alpha' | 'beta' };
 type CustomEdge = Edge<CustomEdgeData, 'weighted'>;
 
-describe('@wasmflow/vue TypeScript generics & upstream generic-tests parity', () => {
+describe('@wasmflow-rs/vue TypeScript generics & upstream generic-tests parity', () => {
   it('preserves strict TypeScript generics across composables, utilities, and changesets', async () => {
     const sampleNodes: CustomNode[] = [
       { id: 'n1', type: 'custom', position: { x: 0, y: 0 }, data: { label: 'One', count: 1 } },

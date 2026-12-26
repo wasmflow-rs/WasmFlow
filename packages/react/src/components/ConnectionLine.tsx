@@ -8,7 +8,7 @@ import {
   getStepPath,
   getStraightPath,
   pointToRendererPoint,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import { useConnection, useOptionsStore, useViewportStore } from '../hooks';
 
 export function ConnectionLine({

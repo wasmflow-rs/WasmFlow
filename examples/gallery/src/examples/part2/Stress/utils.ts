@@ -1,4 +1,4 @@
-import type { Node, Edge } from '@wasmflow/react';
+import type { Node, Edge } from '@wasmflow-rs/react';
 
 type ElementsCollection = {
   nodes: Node[];

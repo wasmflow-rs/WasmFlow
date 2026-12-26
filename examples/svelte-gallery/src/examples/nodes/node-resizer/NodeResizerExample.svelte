@@ -8,7 +8,7 @@
     type Edge,
     type Node,
     type NodeTypes,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
   import DefaultResizer from './DefaultResizer.svelte';
   import CustomResizer from './CustomResizer.svelte';
   import VerticalResizer from './VerticalResizer.svelte';

@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { Handle, Position, useReactFlow, type NodeProps } from '@wasmflow/react';
+import { Handle, Position, useReactFlow, type NodeProps } from '@wasmflow-rs/react';
 import type { TextNodeType } from '.';
 
 function TextNode({ id, data }: NodeProps<TextNodeType>) {

@@ -57,7 +57,7 @@ import type {
   ViewportHelperFunctionOptions,
   XYPosition,
   ZIndexMode,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 
 export type Node<
   NodeData extends Record<string, unknown> = Record<string, unknown>,
@@ -247,7 +247,7 @@ export type FitViewOptions<NodeType extends Node = Node> = {
   maxZoom?: number;
   duration?: number;
   interpolate?: 'smooth' | 'linear';
-  /** Optional custom easing function; forwarded once `@wasmflow/system` exposes `ease`. */
+  /** Optional custom easing function; forwarded once `@wasmflow-rs/system` exposes `ease`. */
   ease?: (t: number) => number;
   nodes?: (NodeType | { id: string })[];
 };

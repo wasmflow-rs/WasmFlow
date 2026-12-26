@@ -17,7 +17,7 @@
     type Node,
     type NodeTypes,
     type Viewport,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
   import CustomNode from './CustomNode.svelte';
   import CustomNodeDragHandle from './CustomNodeDragHandle.svelte';
   import CustomEdge from './CustomEdge.svelte';

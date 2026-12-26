@@ -17,8 +17,8 @@ import {
   type OnConnect,
   type OnConnectEnd,
   type OnConnectStart,
-} from '@wasmflow/react';
-import type { IsValidConnection } from '@wasmflow/system';
+} from '@wasmflow-rs/react';
+import type { IsValidConnection } from '@wasmflow-rs/system';
 
 import ConnectionStatus from './ConnectionStatus';
 import './validation.css';

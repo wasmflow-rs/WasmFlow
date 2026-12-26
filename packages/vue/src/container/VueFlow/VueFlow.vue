@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { WasmPanZoom, type Connection, type FinalConnectionState, type HandleType, type Viewport } from '@wasmflow/system';
+import { WasmPanZoom, type Connection, type FinalConnectionState, type HandleType, type Viewport } from '@wasmflow-rs/system';
 import { computed, getCurrentInstance, markRaw, onMounted, onUnmounted, shallowRef, toRaw, watch, watchEffect } from 'vue';
 import A11yDescriptions from '../../components/A11y/A11yDescriptions.vue';
 import Attribution from '../../components/Attribution/Attribution.vue';

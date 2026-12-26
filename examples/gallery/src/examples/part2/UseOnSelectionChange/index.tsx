@@ -10,7 +10,7 @@ import {
   type Connection,
   type Edge,
   type Node,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 const initialNodes: Node[] = [
   { id: '1', type: 'default', data: { label: 'Node 1' }, position: { x: 250, y: 5 } },

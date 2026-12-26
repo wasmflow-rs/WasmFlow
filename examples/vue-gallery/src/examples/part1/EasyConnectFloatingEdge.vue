@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { getStraightPath, useInternalNode, type EdgeProps } from '@wasmflow/vue';
+import { getStraightPath, useInternalNode, type EdgeProps } from '@wasmflow-rs/vue';
 import { computed } from 'vue';
 import { getEdgeParams } from './floatingUtils';
 

@@ -11,7 +11,7 @@ import {
   type Connection,
   type Edge,
   type Node,
-} from '@wasmflow/vue';
+} from '@wasmflow-rs/vue';
 import { ref, shallowRef, watch } from 'vue';
 
 const props = defineProps<{ colorMode?: 'light' | 'dark' }>();

@@ -3,7 +3,7 @@
   import BaseEdge from '../../lib/components/edges/BaseEdge.svelte';
   import EdgeReconnectAnchor from '../../lib/components/EdgeReconnectAnchor/EdgeReconnectAnchor.svelte';
   import EdgeToolbar from '../../lib/plugins/EdgeToolbar/EdgeToolbar.svelte';
-  import { getStraightPath } from '@wasmflow/system';
+  import { getStraightPath } from '@wasmflow-rs/system';
   import type { EdgeProps } from '../../lib/types/index.js';
 
   let { id, sourceX, sourceY, targetX, targetY, label }: EdgeProps = $props();

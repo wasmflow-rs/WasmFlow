@@ -8,7 +8,7 @@ import {
   createMarkerIds,
   getElementsToRemove,
   nodeHasDimensions,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import {
   addEdge,
   applyNodeChanges,
@@ -47,7 +47,7 @@ const CustomNode = ({ data }: { data: Record<string, unknown> }) => (
   </div>
 );
 
-describe('@wasmflow/react integration', () => {
+describe('@wasmflow-rs/react integration', () => {
   it('renders WasmFlow with nodes, edges, Background, Controls, MiniMap, Panel, NodeResizer, and NodeToolbar', () => {
     const nodes: Node[] = [
       { id: '1', type: 'input', position: { x: 0, y: 0 }, data: { label: 'Start' }, measured: { width: 150, height: 40 } },

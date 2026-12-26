@@ -1,4 +1,4 @@
-import { Position, type Edge, type Node } from '@wasmflow/vue';
+import { Position, type Edge, type Node } from '@wasmflow-rs/vue';
 
 export type LayoutDirection = 'LR' | 'TB';
 

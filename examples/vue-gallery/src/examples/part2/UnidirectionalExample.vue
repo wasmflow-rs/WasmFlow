@@ -9,7 +9,7 @@ import {
   type Connection,
   type Edge,
   type Node,
-} from '@wasmflow/vue';
+} from '@wasmflow-rs/vue';
 import { markRaw, shallowRef } from 'vue';
 import UnidirectionalNode from './UnidirectionalNode.vue';
 

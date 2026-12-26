@@ -3,7 +3,7 @@ import {
   createMarkerIds,
   type PanelPosition,
   type Viewport,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import { Panel } from './ui';
 import { useStoreApi } from '../contexts';
 import { useEdgesStore, useOptionsStore, useViewportStore } from '../hooks/storeHooks';

@@ -7,7 +7,7 @@
     MarkerType,
     useSvelteFlow,
     type EdgeProps,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
 
   let {
     id,

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { getNodesBounds, WasmDrag } from '@wasmflow/system';
+import { getNodesBounds, WasmDrag } from '@wasmflow-rs/system';
 import { computed, onUnmounted, shallowRef, toRaw, watchEffect } from 'vue';
 import { storeToRefs, useVueFlow, useVueFlowStore } from '../../composables';
 

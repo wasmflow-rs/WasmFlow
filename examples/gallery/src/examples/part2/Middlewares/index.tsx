@@ -14,7 +14,7 @@ import {
   type Connection,
   type Edge,
   type Node,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 import { RestrictExtent } from './RestrictExtent';
 
 const initialNodes: Node[] = [

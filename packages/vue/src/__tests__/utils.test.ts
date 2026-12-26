@@ -41,7 +41,7 @@ beforeAll(() => {
   ensureWasm();
 });
 
-describe('@wasmflow/vue utils & exports', () => {
+describe('@wasmflow-rs/vue utils & exports', () => {
   it('exposes runtime ResizeControlVariant, default types, and prop factories', () => {
     expect(ResizeControlVariant.Line).toBe('line');
     expect(ResizeControlVariant.Handle).toBe('handle');

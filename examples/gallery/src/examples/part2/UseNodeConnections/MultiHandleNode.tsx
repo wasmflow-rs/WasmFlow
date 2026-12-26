@@ -6,7 +6,7 @@ import {
   type HandleProps,
   type NodeConnection,
   type NodeProps,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 function CustomHandle({ nodeId, ...handleProps }: HandleProps & { nodeId: string }) {
   const onConnect = useCallback(

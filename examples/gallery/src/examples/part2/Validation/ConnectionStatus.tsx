@@ -1,4 +1,4 @@
-import { useConnection } from '@wasmflow/react';
+import { useConnection } from '@wasmflow-rs/react';
 
 import './validation.css';
 

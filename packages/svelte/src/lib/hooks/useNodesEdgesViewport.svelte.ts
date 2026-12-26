@@ -1,4 +1,4 @@
-import type { Viewport } from '@wasmflow/system';
+import type { Viewport } from '@wasmflow-rs/system';
 import { useSvelteFlowStore } from '../store/index.js';
 import type { Edge, Node } from '../types/index.js';
 

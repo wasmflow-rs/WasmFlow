@@ -29,7 +29,7 @@ beforeAll(() => {
   ensureWasm();
 });
 
-describe('@wasmflow/vue composables, state, ShadowDom & colorMode', () => {
+describe('@wasmflow-rs/vue composables, state, ShadowDom & colorMode', () => {
   it('emits NODE_NOT_FOUND and EDGE_NOT_FOUND errors from useNode / useEdge / useInternalNode', async () => {
     const errors: unknown[] = [];
     let missingNode: any;

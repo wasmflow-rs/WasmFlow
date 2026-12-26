@@ -42,7 +42,7 @@ beforeAll(() => {
   initWasmSync(wasmBytes);
 });
 
-describe('@wasmflow/svelte store lifecycle & WASM integration', () => {
+describe('@wasmflow-rs/svelte store lifecycle & WASM integration', () => {
   it('manages nodes, edges, measurements, viewport, selection, and destroy cleanly', async () => {
     const onSelectionChange = vi.fn();
     const store = createSvelteFlowStore<Node, Edge>({

@@ -5,7 +5,7 @@ import {
   Position,
   ResizeControlVariant,
   type NodeProps,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 import type { ResizerNode } from './DefaultResizer';
 

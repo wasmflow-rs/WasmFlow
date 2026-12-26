@@ -1,4 +1,4 @@
-import type { EdgeBase, NodeBase } from '@wasmflow/system';
+import type { EdgeBase, NodeBase } from '@wasmflow-rs/system';
 import type { Edge } from '../types/edges.js';
 import type { Node } from '../types/nodes.js';
 

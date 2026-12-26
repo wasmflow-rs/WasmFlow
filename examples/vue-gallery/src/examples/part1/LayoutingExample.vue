@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Background, Panel, VueFlow, setupVueFlow, type Edge, type Node } from '@wasmflow/vue';
+import { Background, Panel, VueFlow, setupVueFlow, type Edge, type Node } from '@wasmflow-rs/vue';
 import { markRaw, onUnmounted, ref, shallowRef } from 'vue';
 import { layoutElements, type LayoutDirection } from './layoutHelper';
 import ProcessEdge from './ProcessEdge.vue';

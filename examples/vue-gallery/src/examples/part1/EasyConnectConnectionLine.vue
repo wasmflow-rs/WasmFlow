@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { getStraightPath, type ConnectionLineProps } from '@wasmflow/vue';
+import { getStraightPath, type ConnectionLineProps } from '@wasmflow-rs/vue';
 import { computed } from 'vue';
 
 defineOptions({ inheritAttrs: false });

@@ -5,7 +5,7 @@ import {
   WasmMinimap,
   type Rect,
   type Viewport,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import { computed, onMounted, onUnmounted, provide, shallowRef, toRaw, useAttrs, useSlots, watchEffect } from 'vue';
 import { storeToRefs, useVueFlow, useVueFlowStore } from '../../composables';
 import type { InternalNode } from '../../types';

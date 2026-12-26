@@ -1,5 +1,5 @@
 import { memo, type CSSProperties } from 'react';
-import { Handle, Position, useConnection, type NodeProps } from '@wasmflow/react';
+import { Handle, Position, useConnection, type NodeProps } from '@wasmflow-rs/react';
 
 import type { MovingHandleNodeType } from './index';
 

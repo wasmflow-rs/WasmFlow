@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Background, Panel, VueFlow, setupVueFlow, type Connection } from '@wasmflow/vue';
+import { Background, Panel, VueFlow, setupVueFlow, type Connection } from '@wasmflow-rs/vue';
 import { useFlowStore } from './piniaStore';
 
 const props = defineProps<{ colorMode?: 'light' | 'dark' }>();

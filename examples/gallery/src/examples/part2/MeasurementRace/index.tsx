@@ -7,7 +7,7 @@ import {
   WasmFlow,
   WasmFlowProvider,
   type Node,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 const edges = [{ id: 'a-b', source: 'a', target: 'b' }];
 

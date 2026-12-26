@@ -28,7 +28,7 @@ import {
   type SnapGrid,
   type Viewport,
   type WasmFlowInstance,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 import { DevToolsWidget } from './DevToolsWidget';
 
 type Props = { colorMode: 'light' | 'dark' };

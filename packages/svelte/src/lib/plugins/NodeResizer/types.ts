@@ -7,7 +7,7 @@ import type {
   ResizeControlDirection,
   ResizeControlVariant,
   ShouldResize,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import type { Snippet } from 'svelte';
 import type { ClassValue, HTMLAttributes } from 'svelte/elements';
 

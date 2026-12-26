@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Handle, NodeResizeControl, Position, type NodeProps } from '@wasmflow/vue';
+import { Handle, NodeResizeControl, Position, type NodeProps } from '@wasmflow-rs/vue';
 
 defineOptions({ inheritAttrs: false });
 

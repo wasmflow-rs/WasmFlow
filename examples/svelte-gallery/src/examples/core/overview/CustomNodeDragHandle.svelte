@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { BuiltInNode, NodeProps } from '@wasmflow/svelte';
+  import type { BuiltInNode, NodeProps } from '@wasmflow-rs/svelte';
 
   let { data = { label: 'Node' } }: NodeProps<BuiltInNode> = $props();
 </script>

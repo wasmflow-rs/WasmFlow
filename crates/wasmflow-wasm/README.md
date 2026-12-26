@@ -17,7 +17,7 @@ wasm-bindgen --target web --out-dir pkg --out-name wasmflow_wasm \
   target/wasm32-unknown-unknown/release/wasmflow_wasm.wasm
 ```
 
-For TypeScript/browser apps, prefer `@wasmflow/system` (which bundles the generated `pkg/` artifacts and native DOM adapters) or the framework packages (`@wasmflow/react`, `@wasmflow/svelte`, `@wasmflow/vue`).
+For TypeScript/browser apps, prefer `@wasmflow-rs/system` (which bundles the generated `pkg/` artifacts and native DOM adapters) or the framework packages (`@wasmflow-rs/react`, `@wasmflow-rs/svelte`, `@wasmflow-rs/vue`).
 
 ## License
 

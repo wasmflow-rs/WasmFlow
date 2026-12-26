@@ -19,7 +19,7 @@ const baseEdges: Edge[] = [
   { id: 'e2-3', source: '2', target: '3' },
 ];
 
-describe('@wasmflow/vue store lifecycle & WASM engine', () => {
+describe('@wasmflow-rs/vue store lifecycle & WASM engine', () => {
   it('adopts nodes/edges, builds lookups, and exposes computed getters', () => {
     const { state, instance } = createVueFlowStore({ nodes: baseNodes, edges: baseEdges });
 

@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { errorMessages } from '@wasmflow/system';
+import { errorMessages } from '@wasmflow-rs/system';
 import { useStoreApi } from '../contexts';
 
 /**
- * Warns in development if `@wasmflow/react/dist/style.css` has not been loaded.
+ * Warns in development if `@wasmflow-rs/react/dist/style.css` has not been loaded.
  * Shadow-DOM-safe: checks inside `domNode` before falling back to `document`.
  */
 export function useStylesLoadedWarning(): void {

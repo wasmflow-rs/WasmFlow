@@ -1,4 +1,4 @@
-import { getMarkerId, type Connection, type HandleType, type Position } from '@wasmflow/system';
+import { getMarkerId, type Connection, type HandleType, type Position } from '@wasmflow-rs/system';
 import { computed, defineComponent, h, provide, shallowRef } from 'vue';
 import { useHandle, useVueFlow, useVueFlowStore } from '../../composables';
 import { EdgeId, EdgeRef } from '../../context';

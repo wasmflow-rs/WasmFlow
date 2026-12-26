@@ -10,7 +10,7 @@ import {
   type Connection,
   type Edge,
   type Node,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 import TextNode from './TextNode';
 import ResultNode from './ResultNode';

@@ -6,7 +6,7 @@ export default defineConfig({
   integrations: [react(), svelte()],
   vite: {
     optimizeDeps: {
-      exclude: ['@wasmflow/system'],
+      exclude: ['@wasmflow-rs/system'],
     },
   },
 });

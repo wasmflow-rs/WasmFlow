@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from 'react';
-import { Position } from '@wasmflow/system';
+import { Position } from '@wasmflow-rs/system';
 import { Handle } from './Handle';
 import type { NodeProps } from '../types';
 

@@ -1,4 +1,4 @@
-import { Position } from '@wasmflow/system';
+import { Position } from '@wasmflow-rs/system';
 import { h, type FunctionalComponent, type HTMLAttributes } from 'vue';
 
 interface Props extends HTMLAttributes {

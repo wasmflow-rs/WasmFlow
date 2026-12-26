@@ -233,4 +233,4 @@ export {
   type GetSimpleBezierPathParams,
   type GetSmoothStepPathParams,
   type GetStraightPathParams,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';

@@ -5,7 +5,7 @@ import {
   type Connection,
   type EdgeBase,
   type OnError,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 
 const defaultOnError = createDevWarn('WasmFlow', 'https://reactflow.dev/');
 

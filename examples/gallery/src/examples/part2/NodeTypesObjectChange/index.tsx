@@ -11,7 +11,7 @@ import {
   type Node,
   type NodeProps,
   type NodeTypes,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 const initialNodes: Node[] = [
   {

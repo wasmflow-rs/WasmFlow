@@ -7,7 +7,7 @@ import {
   type Connection,
   type Edge,
   type Node,
-} from '@wasmflow/vue';
+} from '@wasmflow-rs/vue';
 import { markRaw, ref, shallowRef } from 'vue';
 import ValidationInputNode from './ValidationInputNode.vue';
 import ValidationNode from './ValidationNode.vue';

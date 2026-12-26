@@ -1,4 +1,4 @@
-import { Position, type Edge, type Node } from '@wasmflow/svelte';
+import { Position, type Edge, type Node } from '@wasmflow-rs/svelte';
 
 export type LayoutDirection = 'TB' | 'LR';
 

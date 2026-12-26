@@ -6,7 +6,7 @@ import {
   type EdgeChange,
   type Node,
   type NodeChange,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 import { nodes as initialNodes, edges as initialEdges } from './initial-elements';
 
 export type MyApplicationState = {

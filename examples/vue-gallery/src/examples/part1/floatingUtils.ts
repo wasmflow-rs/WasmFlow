@@ -1,4 +1,4 @@
-import { Position, type InternalNode, type XYPosition } from '@wasmflow/vue';
+import { Position, type InternalNode, type XYPosition } from '@wasmflow-rs/vue';
 
 function getNodeIntersection(intersectionNode: InternalNode, targetNode: InternalNode): XYPosition {
   const w = (intersectionNode.measured?.width ?? intersectionNode.width ?? 100) / 2;

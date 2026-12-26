@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { WasmMinimap, type MiniMapLayout } from '@wasmflow/system';
+  import { WasmMinimap, type MiniMapLayout } from '@wasmflow-rs/system';
   import Panel from '../../container/Panel/Panel.svelte';
   import { useSvelteFlowStore } from '../../store/index.js';
   import { mergeStyles } from '../../utils/index.js';

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { WasmFlow, type ColorMode, type Node } from '@wasmflow/react';
+import { WasmFlow, type ColorMode, type Node } from '@wasmflow-rs/react';
 
 const nodes: Node[] = [{ id: 'a', position: { x: 40, y: 40 }, data: { label: 'Node A' } }];
 

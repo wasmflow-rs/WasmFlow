@@ -5,7 +5,7 @@
     getBezierPath,
     useSvelteFlow,
     type EdgeProps,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
 
   const { deleteElements } = useSvelteFlow();
 

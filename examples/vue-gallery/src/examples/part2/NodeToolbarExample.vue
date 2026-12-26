@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Background, Panel, Position, VueFlow, type Edge, type Node } from '@wasmflow/vue';
+import { Background, Panel, Position, VueFlow, type Edge, type Node } from '@wasmflow-rs/vue';
 import { markRaw, shallowRef } from 'vue';
 import ToolbarCustomNode from './ToolbarCustomNode.vue';
 

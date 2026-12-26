@@ -37,7 +37,7 @@ import {
   type WasmPanZoom,
   type XYPosition,
   type ZIndexMode,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import type { Component } from 'svelte';
 
 import type {

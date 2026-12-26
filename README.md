@@ -7,10 +7,10 @@ Faithful Rust + WebAssembly rebuild of [`xyflow/xyflow`](https://github.com/xyfl
 ```mermaid
 flowchart LR
   Core["crates/wasmflow-core (Pure Rust Engine)"] --> Wasm["crates/wasmflow-wasm (wasm-bindgen 0.2.130)"]
-  Wasm --> Sys["packages/system (@wasmflow/system)"]
-  Sys --> React["packages/react (@wasmflow/react)"]
-  Sys --> Svelte["packages/svelte (@wasmflow/svelte)"]
-  Sys --> Vue["packages/vue (@wasmflow/vue)"]
+  Wasm --> Sys["packages/system (@wasmflow-rs/system)"]
+  Sys --> React["packages/react (@wasmflow-rs/react)"]
+  Sys --> Svelte["packages/svelte (@wasmflow-rs/svelte)"]
+  Sys --> Vue["packages/vue (@wasmflow-rs/vue)"]
   React --> Gallery["examples/gallery (69 React demos)"]
   Svelte --> SvelteGallery["examples/svelte-gallery (31 Svelte demos)"]
   Vue --> VueGallery["examples/vue-gallery (37 Vue demos)"]
@@ -22,23 +22,23 @@ flowchart LR
 
 - **`crates/wasmflow-core`**: Pure Rust graph store, `SpatialGrid` (256px uniform spatial hash), all 5 SVG edge path generators (Bezier, SimpleBezier, SmoothStep, Step, Straight), changesets, subflow topological adoption, `zIndexMode` (`auto` / `basic` / `manual`), parent auto-expansion, deterministic marker IDs, ARIA defaults, error messages (`error001`–`error016`), and state machines for PanZoom (cubic ease + linear and van Wijk/Nuij smooth transitions), Drag, Connections, NodeResizer, and MiniMap.
 - **`crates/wasmflow-wasm`**: `wasm-bindgen` bindings exposing stateless functions and the stateful `WasmFlowEngine`.
-- **`packages/system` (`@wasmflow/system`)**: TypeScript SDK wrapping the compiled `.wasm` module with native `Wasm*` DOM adapters and flat `.wasm-flow*` CSS stylesheets (`base.css`, `style.css`, `xy-theme.css`, `node-resizer.css`).
-- **`packages/react` (`@wasmflow/react`)**: React 18/19 bindings (`WasmFlow` / `ReactFlow`, `WasmFlowProvider` / `ReactFlowProvider`, `BatchProvider`, `Handle`, built-in edges/nodes, `Background`, `Controls`, `MiniMap`, `NodeResizer`, `NodeToolbar`, `EdgeToolbar`, `EdgeLabelRenderer`, `ViewportPortal`, `Panel`, and hooks backed by `useSyncExternalStore`).
-- **`packages/svelte` (`@wasmflow/svelte`)**: Svelte 5 runes bindings (`SvelteFlow` / `WasmFlow`, `SvelteFlowProvider`, `Handle`, built-in edges/nodes, `EdgeLabel`, `EdgeReconnectAnchor`, plugins, `.svelte.ts` hooks, and `portal` action).
-- **`packages/vue` (`@wasmflow/vue`)**: Vue 3 Composition API bindings (`VueFlow` / `WasmFlow`, `VueFlowProvider`, `Handle`, built-in edges/nodes, `EdgeText`, `EdgeLabelRenderer`, plugins, composables, and runtime prop factories).
+- **`packages/system` (`@wasmflow-rs/system`)**: TypeScript SDK wrapping the compiled `.wasm` module with native `Wasm*` DOM adapters and flat `.wasm-flow*` CSS stylesheets (`base.css`, `style.css`, `xy-theme.css`, `node-resizer.css`).
+- **`packages/react` (`@wasmflow-rs/react`)**: React 18/19 bindings (`WasmFlow` / `ReactFlow`, `WasmFlowProvider` / `ReactFlowProvider`, `BatchProvider`, `Handle`, built-in edges/nodes, `Background`, `Controls`, `MiniMap`, `NodeResizer`, `NodeToolbar`, `EdgeToolbar`, `EdgeLabelRenderer`, `ViewportPortal`, `Panel`, and hooks backed by `useSyncExternalStore`).
+- **`packages/svelte` (`@wasmflow-rs/svelte`)**: Svelte 5 runes bindings (`SvelteFlow` / `WasmFlow`, `SvelteFlowProvider`, `Handle`, built-in edges/nodes, `EdgeLabel`, `EdgeReconnectAnchor`, plugins, `.svelte.ts` hooks, and `portal` action).
+- **`packages/vue` (`@wasmflow-rs/vue`)**: Vue 3 Composition API bindings (`VueFlow` / `WasmFlow`, `VueFlowProvider`, `Handle`, built-in edges/nodes, `EdgeText`, `EdgeLabelRenderer`, plugins, composables, and runtime prop factories).
 
 ### Examples & Galleries (137 Interactive Demos)
 
 - **`examples/gallery`**: Vite + React interactive gallery with **69** ported upstream React demos, search/category filtering, hash deep-linking, light/dark toggle, and spatial-grid stress benchmarks.
 - **`examples/svelte-gallery`**: Vite + Svelte 5 interactive gallery with **31** ported upstream Svelte demos.
 - **`examples/vue-gallery`**: Vite + Vue 3 interactive gallery with **37** ported upstream Vue demos.
-- **`examples/astro-example`**: Astro integration example in the pnpm workspace demonstrating `@wasmflow/react` and `@wasmflow/svelte` with client hydration (`client:load`) and `initWasm()`, verified with `astro build` and Playwright island hydration E2E tests.
+- **`examples/astro-example`**: Astro integration example in the pnpm workspace demonstrating `@wasmflow-rs/react` and `@wasmflow-rs/svelte` with client hydration (`client:load`) and `initWasm()`, verified with `astro build` and Playwright island hydration E2E tests.
 
 ### Verified Metrics
 
-- **Automated tests**: **413** unit/integration tests passing (46 Rust + 60 `@wasmflow/system` + 194 `@wasmflow/react` + 49 `@wasmflow/svelte` + 64 `@wasmflow/vue`) + **21** real-Chromium Playwright E2E tests (`react`, `svelte`, `vue`, `astro`)
+- **Automated tests**: **413** unit/integration tests passing (46 Rust + 60 `@wasmflow-rs/system` + 194 `@wasmflow-rs/react` + 49 `@wasmflow-rs/svelte` + 64 `@wasmflow-rs/vue`) + **21** real-Chromium Playwright E2E tests (`react`, `svelte`, `vue`, `astro`)
 - **Compiled WASM binary size**: `648.5 KiB` raw (`664,078` bytes) / `256.2 KiB` gzipped (`262,370` bytes) — down `52.6%` raw from initial `1,367.6 KiB` (`1,400,467` bytes) and down `9.5%` raw from `716.8 KiB` (`734,036` bytes) via `strip = "debuginfo"` + Binaryen `wasm-opt -Oz`; `wasmflow_wasm.js` glue shrunk `32.8%` from `110.5 KiB` (`113,170` bytes) to `74.3 KiB` (`76,085` bytes)
-- **WASM store & connection delegation**: `@wasmflow/system`'s `adoptUserNodes`, `updateAbsolutePositions`, `getConnectionLookupKey`, and `getConnectionStatus` delegate to Rust/WASM (`computeAdoptedInternals`, `computeAbsolutePositions`, and connection helpers) once initialized
+- **WASM store & connection delegation**: `@wasmflow-rs/system`'s `adoptUserNodes`, `updateAbsolutePositions`, `getConnectionLookupKey`, and `getConnectionStatus` delegate to Rust/WASM (`computeAdoptedInternals`, `computeAbsolutePositions`, and connection helpers) once initialized
 - **Benchmarks**: Native Rust (`wasmflow-core --release`) and Node WASM vs pure-JS baseline numbers for 1k / 5k / 10k nodes are documented in [benchmarks/README.md](benchmarks/README.md)
 
 ## Prerequisites
@@ -54,9 +54,9 @@ flowchart LR
 | --- | --- |
 | `pnpm run build:wasm` | Build release `wasmflow-wasm` (`wasm32-unknown-unknown`) and generate `packages/system/pkg/` via `wasm-bindgen` |
 | `pnpm run build:wasm:dev` | Build debug `wasmflow-wasm` and generate `packages/system/pkg/` |
-| `pnpm run build` | Build WASM, `@wasmflow/system`, `@wasmflow/react`, `@wasmflow/svelte`, `@wasmflow/vue`, and all 3 Vite galleries |
+| `pnpm run build` | Build WASM, `@wasmflow-rs/system`, `@wasmflow-rs/react`, `@wasmflow-rs/svelte`, `@wasmflow-rs/vue`, and all 3 Vite galleries |
 | `pnpm run build:astro` | Build the Astro example (`examples/astro-example`) with telemetry disabled |
-| `pnpm run typecheck` | Build `@wasmflow/system` and typecheck all framework packages and galleries |
+| `pnpm run typecheck` | Build `@wasmflow-rs/system` and typecheck all framework packages and galleries |
 | `pnpm run test` | Run Rust workspace tests (`cargo test --workspace --offline`) and Vitest suites across all 4 JS packages |
 | `pnpm run test:e2e` | Run Playwright E2E tests in Chromium across React, Svelte, Vue, and Astro (`ASTRO_TELEMETRY_DISABLED=1`) |
 | `pnpm run verify:packages` | Verify npm pack tarballs, manifest refs, flat CSS invariants, and Rust crate file lists |
@@ -79,7 +79,7 @@ flowchart LR
 
 Initialize the WASM engine once with `await initWasm()` before mounting a flow component, and import the framework stylesheet.
 
-### React (`@wasmflow/react`)
+### React (`@wasmflow-rs/react`)
 
 ```tsx
 import { useEffect, useState } from 'react';
@@ -92,8 +92,8 @@ import {
   useNodesState,
   useEdgesState,
   addEdge,
-} from '@wasmflow/react';
-import '@wasmflow/react/style.css';
+} from '@wasmflow-rs/react';
+import '@wasmflow-rs/react/style.css';
 
 export function App() {
   const [ready, setReady] = useState(false);
@@ -130,7 +130,7 @@ export function App() {
 }
 ```
 
-### Svelte 5 (`@wasmflow/svelte`)
+### Svelte 5 (`@wasmflow-rs/svelte`)
 
 ```svelte
 <script lang="ts">
@@ -145,8 +145,8 @@ export function App() {
     type Connection,
     type Edge,
     type Node,
-  } from '@wasmflow/svelte';
-  import '@wasmflow/svelte/style.css';
+  } from '@wasmflow-rs/svelte';
+  import '@wasmflow-rs/svelte/style.css';
 
   let ready = $state(false);
   let nodes = $state.raw<Node[]>([
@@ -179,7 +179,7 @@ export function App() {
 </div>
 ```
 
-### Vue 3 (`@wasmflow/vue`)
+### Vue 3 (`@wasmflow-rs/vue`)
 
 ```vue
 <script setup lang="ts">
@@ -194,8 +194,8 @@ import {
   type Connection,
   type Edge,
   type Node,
-} from '@wasmflow/vue';
-import '@wasmflow/vue/style.css';
+} from '@wasmflow-rs/vue';
+import '@wasmflow-rs/vue/style.css';
 
 const ready = ref(false);
 const nodes = ref<Node[]>([
@@ -230,9 +230,9 @@ function onConnect(connection: Connection) {
 ## Architectural Notes
 
 - **Zero legacy runtime deps**: No D3 (`d3-zoom`, `d3-drag`, `d3-selection`), no Zustand, no `@vueuse/core`, and no `@svelte-put/shortcut`. All graph state, geometry, path generation, spatial indexing, and interaction state machines execute in Rust/WASM.
-- **Native `Wasm*` DOM adapters**: `@wasmflow/system` implements thin native `PointerEvent` / `WheelEvent` / `TouchEvent` / `requestAnimationFrame` adapters (`WasmPanZoom`, `WasmDrag`, `WasmHandle`, `WasmResizer`, `WasmMinimap`) with Shadow DOM support (`composedPath()` and `getRootNode()`).
+- **Native `Wasm*` DOM adapters**: `@wasmflow-rs/system` implements thin native `PointerEvent` / `WheelEvent` / `TouchEvent` / `requestAnimationFrame` adapters (`WasmPanZoom`, `WasmDrag`, `WasmHandle`, `WasmResizer`, `WasmMinimap`) with Shadow DOM support (`composedPath()` and `getRootNode()`).
 - **`.wasm-flow*` CSS class prefix**: Stylesheets use the `.wasm-flow*` class prefix with flat CSS (zero `&` nesting and zero `@layer` rules) while preserving `--xy-*` CSS custom property theming tokens for light/dark/system modes.
-- **`errorMessages.error013` verbatim parity note**: Both `crates/wasmflow-core/src/error.rs` and `packages/system/src/utils/constants.ts` intentionally retain the upstream `@xyflow/${lib}/dist/style.css` text verbatim in `errorMessages.error013` for exact `@xyflow/system` message parity. When using WasmFlow packages, import `@wasmflow/react/style.css`, `@wasmflow/svelte/style.css`, or `@wasmflow/vue/style.css`.
+- **`errorMessages.error013` verbatim parity note**: Both `crates/wasmflow-core/src/error.rs` and `packages/system/src/utils/constants.ts` intentionally retain the upstream `@xyflow/${lib}/dist/style.css` text verbatim in `errorMessages.error013` for exact `@xyflow/system` message parity. When using WasmFlow packages, import `@wasmflow-rs/react/style.css`, `@wasmflow-rs/svelte/style.css`, or `@wasmflow-rs/vue/style.css`.
 
 ## License
 

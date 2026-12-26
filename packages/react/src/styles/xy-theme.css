@@ -1,5 +1,5 @@
 @import "./base.css";
-@import "@wasmflow/system/styles/xy-theme.css";
+@import "@wasmflow-rs/system/styles/xy-theme.css";
 
 :root,
 .wasm-flow {

@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { initWasm } from '@wasmflow/react';
-import '@wasmflow/react/style.css';
+import { initWasm } from '@wasmflow-rs/react';
+import '@wasmflow-rs/react/style.css';
 import './gallery.css';
 import { App } from './App';
 

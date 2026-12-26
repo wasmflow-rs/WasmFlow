@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { MarkerType, type MarkerProps } from '@wasmflow/system';
+  import { MarkerType, type MarkerProps } from '@wasmflow-rs/system';
 
   let {
     id,

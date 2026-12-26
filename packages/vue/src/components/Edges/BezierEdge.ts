@@ -1,4 +1,4 @@
-import { getBezierPath, Position } from '@wasmflow/system';
+import { getBezierPath, Position } from '@wasmflow-rs/system';
 import { defineComponent } from 'vue';
 import type { BezierEdgeProps } from '../../types';
 import { baseEdgeProps, createBaseEdgeRenderer } from './utils';

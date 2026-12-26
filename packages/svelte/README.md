@@ -1,11 +1,11 @@
-# `@wasmflow/svelte`
+# `@wasmflow-rs/svelte`
 
 Svelte 5 runes bindings for **WasmFlow**, backed by Rust/WebAssembly with zero D3 and zero `@svelte-put/shortcut` runtime dependencies.
 
 ## Features
 
 - Full component suite: `SvelteFlow` / `WasmFlow`, `SvelteFlowProvider`, `Handle`, built-in nodes and edges, `EdgeLabel`, `EdgeReconnectAnchor`, `Background`, `Controls`, `MiniMap`, `NodeResizer`, `NodeToolbar`, `EdgeToolbar`, `ViewportPortal`, `Panel`, and `.svelte.ts` hooks.
-- Self-contained flat stylesheets (`@wasmflow/svelte/style.css`, `@wasmflow/svelte/base.css`, `@wasmflow/svelte/xy-theme.css`).
+- Self-contained flat stylesheets (`@wasmflow-rs/svelte/style.css`, `@wasmflow-rs/svelte/base.css`, `@wasmflow-rs/svelte/xy-theme.css`).
 
 ## Quick Start
 
@@ -22,8 +22,8 @@ Svelte 5 runes bindings for **WasmFlow**, backed by Rust/WebAssembly with zero D
     type Connection,
     type Edge,
     type Node,
-  } from '@wasmflow/svelte';
-  import '@wasmflow/svelte/style.css';
+  } from '@wasmflow-rs/svelte';
+  import '@wasmflow-rs/svelte/style.css';
 
   let ready = $state(false);
   let nodes = $state.raw<Node[]>([

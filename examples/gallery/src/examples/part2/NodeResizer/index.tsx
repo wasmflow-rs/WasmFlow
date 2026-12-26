@@ -12,7 +12,7 @@ import {
   type Edge,
   type Node,
   type NodeTypes,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 import DefaultResizer from './DefaultResizer';
 import CustomResizer from './CustomResizer';

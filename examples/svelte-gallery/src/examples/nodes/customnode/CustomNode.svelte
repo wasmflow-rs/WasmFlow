@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Handle, Position, type NodeProps } from '@wasmflow/svelte';
+  import { Handle, Position, type NodeProps } from '@wasmflow-rs/svelte';
   import { customNodeBg } from './state.svelte';
 
   let { data }: NodeProps = $props();

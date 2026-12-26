@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { BaseEdge, getSmoothStepPath, type EdgeProps } from '@wasmflow/vue';
+import { BaseEdge, getSmoothStepPath, type EdgeProps } from '@wasmflow-rs/vue';
 import { computed } from 'vue';
 
 defineOptions({ inheritAttrs: false });

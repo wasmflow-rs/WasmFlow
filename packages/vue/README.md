@@ -1,11 +1,11 @@
-# `@wasmflow/vue`
+# `@wasmflow-rs/vue`
 
 Vue 3 Composition API bindings for **WasmFlow**, backed by Rust/WebAssembly with zero D3 and zero `@vueuse/core` runtime dependencies.
 
 ## Features
 
 - Full component suite: `VueFlow` / `WasmFlow`, `VueFlowProvider`, `Handle`, built-in nodes and edges, `EdgeText`, `EdgeLabelRenderer`, `Background`, `Controls`, `MiniMap`, `NodeResizer`, `NodeToolbar`, `EdgeToolbar`, `Panel`, and composables.
-- Self-contained flat stylesheets (`@wasmflow/vue/style.css`, `@wasmflow/vue/base.css`, `@wasmflow/vue/xy-theme.css`).
+- Self-contained flat stylesheets (`@wasmflow-rs/vue/style.css`, `@wasmflow-rs/vue/base.css`, `@wasmflow-rs/vue/xy-theme.css`).
 
 ## Quick Start
 
@@ -22,8 +22,8 @@ import {
   type Connection,
   type Edge,
   type Node,
-} from '@wasmflow/vue';
-import '@wasmflow/vue/style.css';
+} from '@wasmflow-rs/vue';
+import '@wasmflow-rs/vue/style.css';
 
 const ready = ref(false);
 const nodes = ref<Node[]>([

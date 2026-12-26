@@ -10,7 +10,7 @@ import {
   type OnResizeEnd,
   type OnResizeStart,
   type ShouldResize,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 export type ResizerNodeData = {
   label: string;

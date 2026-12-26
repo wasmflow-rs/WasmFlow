@@ -6,7 +6,7 @@
     SvelteFlow,
     type Edge,
     type Node,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
   import { getLayeredLayout, type LayoutDirection } from './layout';
   import type { ExampleProps } from '../../types';
 

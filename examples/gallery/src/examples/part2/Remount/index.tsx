@@ -6,7 +6,7 @@ import {
   Background,
   Controls,
   type ColorMode,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 const defaultNodes = [
   { id: '1', position: { x: 0, y: 0 }, data: { label: 'Root' } },

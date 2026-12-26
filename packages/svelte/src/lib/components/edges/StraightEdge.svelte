@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getStraightPath } from '@wasmflow/system';
+  import { getStraightPath } from '@wasmflow-rs/system';
   import BaseEdge from './BaseEdge.svelte';
   import type { StraightEdgeProps } from '../../types/index.js';
 

@@ -4,7 +4,7 @@ import {
   type Edge,
   type Node,
   type ReactFlowJsonObject,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 const flowKey = 'wasmflow-save-restore-flow';
 const memoryStorage = new Map<string, string>();

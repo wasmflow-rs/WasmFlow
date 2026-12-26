@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { Rect } from '@wasmflow/system';
+import type { Rect } from '@wasmflow-rs/system';
 import { computed, onMounted, shallowRef, watch } from 'vue';
 import type { EdgeTextProps } from '../../types';
 

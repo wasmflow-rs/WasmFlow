@@ -5,7 +5,7 @@
     useOnSelectionChange,
     type BuiltInNode,
     type NodeProps,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
 
   let {
     data = { label: 'Node' },

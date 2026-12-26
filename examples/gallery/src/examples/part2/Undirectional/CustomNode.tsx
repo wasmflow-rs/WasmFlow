@@ -1,5 +1,5 @@
 import { memo, type CSSProperties, type FC } from 'react';
-import { Handle, Position, type NodeProps } from '@wasmflow/react';
+import { Handle, Position, type NodeProps } from '@wasmflow-rs/react';
 
 const nodeStyles: CSSProperties = {
   padding: '10px 15px',

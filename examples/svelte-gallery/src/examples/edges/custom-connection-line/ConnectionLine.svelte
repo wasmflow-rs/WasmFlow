@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getBezierPath, useConnection } from '@wasmflow/svelte';
+  import { getBezierPath, useConnection } from '@wasmflow-rs/svelte';
 
   const connection = useConnection();
 

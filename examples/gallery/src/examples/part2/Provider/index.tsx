@@ -11,7 +11,7 @@ import {
   type Edge,
   type Node,
   type WasmFlowInstance,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 import Sidebar from './Sidebar';
 import './provider.css';

@@ -37,7 +37,7 @@ import {
   type Transform,
   type Viewport,
   type ZIndexMode,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import { PubSub } from './pubsub';
 import type {
   ConnectionLineComponent,

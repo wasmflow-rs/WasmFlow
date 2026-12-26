@@ -30,7 +30,7 @@ beforeAll(() => {
   ensureWasm();
 });
 
-describe('@wasmflow/vue composables', () => {
+describe('@wasmflow-rs/vue composables', () => {
   it('throws VueFlowError when useVueFlow / useVueFlowStore are called outside provider', async () => {
     let caughtA: unknown;
     let caughtB: unknown;

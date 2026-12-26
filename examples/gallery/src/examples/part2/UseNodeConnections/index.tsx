@@ -11,7 +11,7 @@ import {
   type Connection,
   type Edge,
   type Node,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 import MultiHandleNode from './MultiHandleNode';
 import SingleHandleNode from './SingleHandleNode';

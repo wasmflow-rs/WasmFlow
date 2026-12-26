@@ -12,7 +12,7 @@
     type Edge,
     type EdgeTypes,
     type Node,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
   import ButtonEdge from './ButtonEdge.svelte';
   import CustomBezierEdge from './CustomBezierEdge.svelte';
   import type { ExampleProps } from '../../types';

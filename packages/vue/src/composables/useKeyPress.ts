@@ -1,4 +1,4 @@
-import { isInputDOMNode } from '@wasmflow/system';
+import { isInputDOMNode } from '@wasmflow-rs/system';
 import {
   computed,
   isRef,

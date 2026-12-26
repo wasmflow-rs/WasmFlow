@@ -1,4 +1,4 @@
-import { Position } from '@wasmflow/system';
+import { Position } from '@wasmflow-rs/system';
 import { defineComponent, Fragment, h } from 'vue';
 import Handle from '../Handle/Handle.vue';
 import type { NodeProps } from '../../types';

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Background, Panel, VueFlow, type Node, type NodeMouseEvent } from '@wasmflow/vue';
+import { Background, Panel, VueFlow, type Node, type NodeMouseEvent } from '@wasmflow-rs/vue';
 import { computed, ref, shallowRef } from 'vue';
 
 const props = defineProps<{ colorMode?: 'light' | 'dark' }>();

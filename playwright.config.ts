@@ -55,21 +55,21 @@ serverEnv.PATH = `/usr/bin:${process.env.PATH ?? ''}`;
 
 const webServer: NonNullable<PlaywrightTestConfig['webServer']> = [
   {
-    command: 'pnpm --filter @wasmflow/gallery exec vite preview --host 127.0.0.1 --port 4173 --strictPort',
+    command: 'pnpm --filter @wasmflow-rs/gallery exec vite preview --host 127.0.0.1 --port 4173 --strictPort',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,
     env: serverEnv,
   },
   {
-    command: 'pnpm --filter @wasmflow/svelte-gallery exec vite preview --host 127.0.0.1 --port 4174 --strictPort',
+    command: 'pnpm --filter @wasmflow-rs/svelte-gallery exec vite preview --host 127.0.0.1 --port 4174 --strictPort',
     url: 'http://127.0.0.1:4174',
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,
     env: serverEnv,
   },
   {
-    command: 'pnpm --filter @wasmflow/vue-gallery exec vite preview --host 127.0.0.1 --port 4175 --strictPort',
+    command: 'pnpm --filter @wasmflow-rs/vue-gallery exec vite preview --host 127.0.0.1 --port 4175 --strictPort',
     url: 'http://127.0.0.1:4175',
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,

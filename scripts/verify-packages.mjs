@@ -152,7 +152,7 @@ function verifyNpmPackage(dirName) {
     const stderr = err?.stderr ? ` (${String(err.stderr).trim()})` : '';
     errors.push(`npm pack --dry-run --json failed: ${err.message}${stderr}`);
     return {
-      name: pkgJson.name ?? `@wasmflow/${dirName}`,
+      name: pkgJson.name ?? `@wasmflow-rs/${dirName}`,
       fileCount: 0,
       unpackedSize: NaN,
       packedSize: NaN,
@@ -173,7 +173,7 @@ function verifyNpmPackage(dirName) {
     }
   }
 
-  if (pkgJson.name === '@wasmflow/system') {
+  if (pkgJson.name === '@wasmflow-rs/system') {
     for (const requiredFile of SYSTEM_REQUIRED_PKG_FILES) {
       if (!packedFiles.has(requiredFile)) {
         errors.push(`required WASM artifact missing from tarball: ${requiredFile}`);
@@ -208,7 +208,7 @@ function verifyNpmPackage(dirName) {
   }
 
   return {
-    name: pkgJson.name ?? `@wasmflow/${dirName}`,
+    name: pkgJson.name ?? `@wasmflow-rs/${dirName}`,
     fileCount: packInfo.entryCount ?? packedFiles.size,
     unpackedSize: packInfo.unpackedSize ?? NaN,
     packedSize: packInfo.size ?? NaN,

@@ -1,4 +1,4 @@
-import type { ConnectionState, HandleType } from '@wasmflow/system';
+import type { ConnectionState, HandleType } from '@wasmflow-rs/system';
 
 type Listener = () => void;
 type ListenerMap = Map<string, Set<Listener>>;

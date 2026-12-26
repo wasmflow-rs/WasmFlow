@@ -283,7 +283,7 @@ dependencies = [
 
 [[package]]
 name = "wasmflow-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "indexmap",
  "rustc-hash",
@@ -295,7 +295,7 @@ dependencies = [
 
 [[package]]
 name = "wasmflow-wasm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "console_error_panic_hook",
  "js-sys",

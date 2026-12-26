@@ -1,6 +1,6 @@
 <script lang="ts" setup>
-import { Background, VueFlow, type Node, type NodeMouseEvent } from '@wasmflow/vue';
-import flowStyles from '@wasmflow/vue/style.css?inline';
+import { Background, VueFlow, type Node, type NodeMouseEvent } from '@wasmflow-rs/vue';
+import flowStyles from '@wasmflow-rs/vue/style.css?inline';
 import { onMounted, ref, shallowRef } from 'vue';
 
 const props = defineProps<{ colorMode?: 'light' | 'dark' }>();
@@ -38,7 +38,7 @@ function onPaneClick() {
 <template>
   <div class="shadow-page">
     <div class="hud-panel" style="flex-direction: row; align-items: center; justify-content: space-between">
-      <span>Mounted inside an open <code>ShadowRoot</code> with inlined <code>@wasmflow/vue/style.css</code>.</span>
+      <span>Mounted inside an open <code>ShadowRoot</code> with inlined <code>@wasmflow-rs/vue/style.css</code>.</span>
       <output data-testid="last-click" style="font-weight: 600">{{ lastClick }}</output>
     </div>
     <div ref="host" class="shadow-host" />

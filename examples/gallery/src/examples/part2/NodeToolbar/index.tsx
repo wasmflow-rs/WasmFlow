@@ -11,7 +11,7 @@ import {
   type Node,
   type NodeOrigin,
   type NodeTypes,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 import CustomNode from './CustomNode';
 import SelectedNodesToolbar from './SelectedNodesToolbar';

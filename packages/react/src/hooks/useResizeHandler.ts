@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from 'react';
-import { errorMessages, getDimensions } from '@wasmflow/system';
+import { errorMessages, getDimensions } from '@wasmflow-rs/system';
 import { useStoreApi } from '../contexts';
 
 /**

@@ -6,7 +6,7 @@
     useNodesData,
     useSvelteFlow,
     type NodeProps,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
 
   let { id, data }: NodeProps = $props();
 

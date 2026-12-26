@@ -27,8 +27,8 @@ function assertFlatCss(css, label) {
 }
 
 function resolveImportPath(specifier, fromFile) {
-  if (specifier.startsWith('@wasmflow/system/styles/')) {
-    const rel = specifier.slice('@wasmflow/system/styles/'.length);
+  if (specifier.startsWith('@wasmflow-rs/system/styles/')) {
+    const rel = specifier.slice('@wasmflow-rs/system/styles/'.length);
     return resolve(systemStylesDir, rel);
   }
   if (specifier.startsWith('./') || specifier.startsWith('../')) {

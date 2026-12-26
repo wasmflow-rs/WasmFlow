@@ -1,4 +1,4 @@
-import { getStraightPath } from '@wasmflow/system';
+import { getStraightPath } from '@wasmflow-rs/system';
 import { defineComponent } from 'vue';
 import type { StraightEdgeProps } from '../../types';
 import { baseEdgeProps, createBaseEdgeRenderer } from './utils';

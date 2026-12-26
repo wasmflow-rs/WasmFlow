@@ -56,24 +56,24 @@ export { addEdge, reconnectEdge } from './utils/edges';
 export { ErrorCode, isErrorOfType, VueFlowError } from './utils/errors';
 export { connectionExists, isEdge, isInternalNode, isNode } from './utils/graph';
 
-// Re-export pure helpers from @wasmflow/system + Vue-compatible getNodesInside
+// Re-export pure helpers from @wasmflow-rs/system + Vue-compatible getNodesInside
 export {
   clamp,
   getBoundsOfBoxes,
   getBoundsOfRects,
   isInternalNodeBase,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 export { getNodesInside } from './utils/system-helpers';
 
-// Re-export WASM initialization & engine helpers from @wasmflow/system
+// Re-export WASM initialization & engine helpers from @wasmflow-rs/system
 export {
   initWasm,
   initWasmSync,
   isWasmInitialized,
   WasmFlowEngine,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 
-// Re-export path & graph utils from @wasmflow/system
+// Re-export path & graph utils from @wasmflow-rs/system
 export {
   getBezierEdgeCenter,
   getBezierPath,
@@ -97,9 +97,9 @@ export {
   isNodeBase,
   pointToRendererPoint,
   rendererPointToPoint,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 
-// Re-export types & runtime values from @wasmflow/system
+// Re-export types & runtime values from @wasmflow-rs/system
 export {
   type AddChange,
   type Align,
@@ -149,4 +149,4 @@ export {
   type ViewportHelperFunctionOptions,
   type XYPosition,
   type ZIndexMode,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';

@@ -1,4 +1,4 @@
-import type { PanelPosition } from '@wasmflow/system';
+import type { PanelPosition } from '@wasmflow-rs/system';
 import type { FitViewOptions } from '../../types';
 
 export interface ControlProps {

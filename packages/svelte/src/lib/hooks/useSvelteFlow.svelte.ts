@@ -16,7 +16,7 @@ import {
   type Viewport,
   type ViewportHelperFunctionOptions,
   type XYPosition,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 
 import { useSvelteFlowStore } from '../store/index.js';
 import type { Edge, EdgeChangeFor, FitViewOptions, InternalNode, Node, NodeChangeFor } from '../types/index.js';

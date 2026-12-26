@@ -40,7 +40,7 @@ function handleRectResolver(el: Element): DOMRect | null {
   return null;
 }
 
-describe('@wasmflow/vue connections & edges', () => {
+describe('@wasmflow-rs/vue connections & edges', () => {
   it('completes drag-to-connect lifecycle and autoConnect applies defaultEdgeOptions', async () => {
     const onConnectStart = vi.fn();
     const onConnect = vi.fn();

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { getEdgeToolbarTransform } from '@wasmflow/system';
+import { getEdgeToolbarTransform } from '@wasmflow-rs/system';
 import { computed, type CSSProperties } from 'vue';
 import { useVueFlow, useVueFlowStore } from '../../composables';
 import EdgeLabelRenderer from '../Edges/EdgeLabelRenderer.vue';

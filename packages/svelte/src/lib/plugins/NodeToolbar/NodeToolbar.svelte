@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getNodesBounds, getNodeToolbarTransform, Position } from '@wasmflow/system';
+  import { getNodesBounds, getNodeToolbarTransform, Position } from '@wasmflow-rs/system';
   import { createPortalAttachment } from '../../actions/portal/index.js';
   import { getNodeIdContext, useSvelteFlowStore } from '../../store/index.js';
   import { mergeStyles, toEngineNode } from '../../utils/index.js';

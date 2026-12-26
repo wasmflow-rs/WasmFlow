@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Background, VueFlow, type Edge, type Node } from '@wasmflow/vue';
+import { Background, VueFlow, type Edge, type Node } from '@wasmflow-rs/vue';
 import { markRaw, shallowRef } from 'vue';
 import RGBEdge from './RGBEdge.vue';
 import RGBNode from './RGBNode.vue';

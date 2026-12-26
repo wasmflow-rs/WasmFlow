@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getStepPath } from '@wasmflow/system';
+  import { getStepPath } from '@wasmflow-rs/system';
   import BaseEdge from './BaseEdge.svelte';
   import type { StepEdgeProps } from '../../types/index.js';
 

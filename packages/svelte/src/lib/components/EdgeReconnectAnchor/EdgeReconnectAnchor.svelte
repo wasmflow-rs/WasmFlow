@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { startHandleConnection, type Connection } from '@wasmflow/system';
+  import { startHandleConnection, type Connection } from '@wasmflow-rs/system';
   import { getEdgeIdContext, useSvelteFlowStore } from '../../store/index.js';
   import { mergeStyles, reconnectEdge } from '../../utils/index.js';
   import type { EdgeReconnectAnchorProps } from './types.js';

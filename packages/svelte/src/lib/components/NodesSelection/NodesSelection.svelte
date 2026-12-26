@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getNodesBounds, WasmDrag, type NodeChange } from '@wasmflow/system';
+  import { getNodesBounds, WasmDrag, type NodeChange } from '@wasmflow-rs/system';
   import { useSvelteFlowStore } from '../../store/index.js';
   import { toEngineNode } from '../../utils/index.js';
 

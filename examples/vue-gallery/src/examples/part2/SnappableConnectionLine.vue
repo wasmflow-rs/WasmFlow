@@ -7,7 +7,7 @@ import {
   type ConnectionLineProps,
   type HandleBounds,
   type InternalNode,
-} from '@wasmflow/vue';
+} from '@wasmflow-rs/vue';
 import { computed, onUnmounted, reactive, ref, watch } from 'vue';
 
 defineOptions({ inheritAttrs: false });

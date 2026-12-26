@@ -23,7 +23,7 @@ import type {
   SnapGrid,
   Viewport,
   ZIndexMode,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 
 import type {
   DefaultEdgeOptions,

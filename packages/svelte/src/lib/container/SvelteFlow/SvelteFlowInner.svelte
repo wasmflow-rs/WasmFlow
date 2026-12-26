@@ -10,7 +10,7 @@
     SelectionMode,
     WasmPanZoom,
     type SelectionRect,
-  } from '@wasmflow/system';
+  } from '@wasmflow-rs/system';
   import A11yDescriptions from '../../components/A11yDescriptions/A11yDescriptions.svelte';
   import Attribution from '../../components/Attribution/Attribution.svelte';
   import ConnectionLine from '../../components/ConnectionLine/ConnectionLine.svelte';

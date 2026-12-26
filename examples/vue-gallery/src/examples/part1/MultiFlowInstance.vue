@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Background, Controls, VueFlow, addEdge, type Connection, type Edge, type Node } from '@wasmflow/vue';
+import { Background, Controls, VueFlow, addEdge, type Connection, type Edge, type Node } from '@wasmflow-rs/vue';
 import { shallowRef } from 'vue';
 
 const props = defineProps<{ id: string; colorMode?: 'light' | 'dark' }>();

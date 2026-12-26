@@ -6,7 +6,7 @@ import {
   getSmoothStepPath,
   getStraightPath,
   Position,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import { computed } from 'vue';
 import { storeToRefs, useVueFlowStore } from '../../composables';
 import { getSimpleBezierPath } from '../Edges/SimpleBezierEdge';

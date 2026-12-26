@@ -7,7 +7,7 @@
     type Edge,
     type EdgeTypes,
     type Node,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
   import CustomEdge from './CustomEdge.svelte';
   import type { ExampleProps } from '../../types';
 

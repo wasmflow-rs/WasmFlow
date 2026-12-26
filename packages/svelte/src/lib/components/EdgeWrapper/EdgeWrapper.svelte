@@ -4,7 +4,7 @@
     elementSelectionKeys,
     getMarkerId,
     Position,
-  } from '@wasmflow/system';
+  } from '@wasmflow-rs/system';
   import { setEdgeIdContext, useSvelteFlowStore } from '../../store/index.js';
   import { getMarkerUrl } from '../../utils/index.js';
   import BezierEdge from '../edges/BezierEdge.svelte';

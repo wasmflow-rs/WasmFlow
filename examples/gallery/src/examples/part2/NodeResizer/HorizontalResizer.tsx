@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Handle, NodeResizeControl, Position, type NodeProps } from '@wasmflow/react';
+import { Handle, NodeResizeControl, Position, type NodeProps } from '@wasmflow-rs/react';
 
 import type { ResizerNode } from './DefaultResizer';
 

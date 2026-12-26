@@ -1,4 +1,4 @@
-# `@wasmflow/system`
+# `@wasmflow-rs/system`
 
 Zero-D3 TypeScript SDK backed by WasmFlow's Rust/WASM core engine (`wasmflow-wasm`).
 
@@ -12,8 +12,8 @@ Zero-D3 TypeScript SDK backed by WasmFlow's Rust/WASM core engine (`wasmflow-was
 ## Usage
 
 ```ts
-import { initWasm, WasmFlowEngine } from '@wasmflow/system';
-import '@wasmflow/system/dist/style.css';
+import { initWasm, WasmFlowEngine } from '@wasmflow-rs/system';
+import '@wasmflow-rs/system/dist/style.css';
 
 await initWasm();
 const engine = new WasmFlowEngine();

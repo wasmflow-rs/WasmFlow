@@ -3,7 +3,7 @@ import {
   reconnectEdge as reconnectEdgeSystem,
   type Connection,
   type EdgeBase,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import type { AddEdgeOptions, Edge, ReconnectEdgeOptions } from '../types';
 import { devWarn } from './log';
 

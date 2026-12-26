@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { useVueFlow } from '@wasmflow/vue';
+import { useVueFlow } from '@wasmflow-rs/vue';
 
 const { getNodes, getSelectedNodes, viewport, setViewport } = useVueFlow();
 

@@ -12,8 +12,8 @@ import {
   type Connection,
   type Edge,
   type Node,
-} from '@wasmflow/react';
-import '@wasmflow/react/style.css';
+} from '@wasmflow-rs/react';
+import '@wasmflow-rs/react/style.css';
 
 const CustomNode = memo(() => {
   const [text, setText] = useState('this is a pretty long text');

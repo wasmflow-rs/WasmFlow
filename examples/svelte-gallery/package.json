@@ -1,6 +1,6 @@
 {
-  "name": "@wasmflow/svelte-gallery",
-  "version": "0.1.0",
+  "name": "@wasmflow-rs/svelte-gallery",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,8 +10,8 @@
     "typecheck": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
-    "@wasmflow/svelte": "workspace:*",
-    "@wasmflow/system": "workspace:*",
+    "@wasmflow-rs/svelte": "workspace:*",
+    "@wasmflow-rs/system": "workspace:*",
     "svelte": "^5.30.0"
   },
   "devDependencies": {

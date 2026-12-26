@@ -15,7 +15,7 @@ import {
   type EdgeChange,
   type Node,
   type NodeChange,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 import { getNodesAndEdges } from './utils';
 import { FrameRecorder, generateMouseEventParamsTargetingNode, nextFrame } from './performanceUtils';

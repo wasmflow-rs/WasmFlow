@@ -14,7 +14,7 @@ import {
   type Node,
   type OnConnect,
   type ZIndexMode,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 const nodeDefaults = {
   sourcePosition: Position.Right,

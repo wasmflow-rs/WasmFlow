@@ -57,7 +57,7 @@ beforeAll(() => {
   initWasmSync(wasmBytes);
 });
 
-describe('@wasmflow/system WASM parity', () => {
+describe('@wasmflow-rs/system WASM parity', () => {
   it('computes all 5 edge path styles in Rust/WASM', () => {
     const [bezier, bx, by] = getBezierPath({
       sourceX: 0,

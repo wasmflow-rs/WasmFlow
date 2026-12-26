@@ -4,7 +4,7 @@
     WasmResizer,
     type ControlPosition,
     type NodeChange,
-  } from '@wasmflow/system';
+  } from '@wasmflow-rs/system';
   import { getNodeIdContext, useSvelteFlowStore } from '../../store/index.js';
   import { mergeStyles } from '../../utils/index.js';
   import type { ResizeControlProps } from './types.js';

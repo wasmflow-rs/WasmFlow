@@ -4,7 +4,7 @@ import {
   type Connection,
   type EdgeBase,
   type OnError,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import type { Edge } from '../types/edges.js';
 
 const defaultOnError: OnError = (_id, message) => {

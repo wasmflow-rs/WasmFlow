@@ -11,7 +11,7 @@ import {
   releaseStaleModifierKeys,
   type KeyCode,
   type ModifierKeyState,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 
 type Keys = string[];
 type PressedKeys = Set<string>;
@@ -28,7 +28,7 @@ const pointerListenerOptions: AddEventListenerOptions = { capture: true, passive
 
 /**
  * Tracks whether any of the specified keys or key combinations is currently pressed.
- * Uses `@wasmflow/system` stale-modifier & combo helpers and respects Shadow DOM.
+ * Uses `@wasmflow-rs/system` stale-modifier & combo helpers and respects Shadow DOM.
  */
 export function useKeyPress(
   keyCode: KeyCode | null = null,

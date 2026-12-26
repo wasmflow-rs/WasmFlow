@@ -13,7 +13,7 @@ import {
   type OnNodesChange,
   type OnEdgesChange,
   type ColorMode,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 const initialNodes: Node[] = [
   {

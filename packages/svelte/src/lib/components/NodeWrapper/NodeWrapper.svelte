@@ -3,7 +3,7 @@
     elementSelectionKeys,
     WasmDrag,
     type NodeChange,
-  } from '@wasmflow/system';
+  } from '@wasmflow-rs/system';
   import {
     setNodeIdContext,
     useSvelteFlowStore,

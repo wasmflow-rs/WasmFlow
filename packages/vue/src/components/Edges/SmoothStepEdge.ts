@@ -1,4 +1,4 @@
-import { getSmoothStepPath, Position } from '@wasmflow/system';
+import { getSmoothStepPath, Position } from '@wasmflow-rs/system';
 import { defineComponent } from 'vue';
 import type { SmoothStepEdgeProps } from '../../types';
 import { baseEdgeProps, createBaseEdgeRenderer } from './utils';

@@ -14,7 +14,7 @@ import {
   startHandleConnection,
   type Connection,
   type HandleType,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import { useNodeId, useStoreApi } from '../contexts';
 import { useHandleConfig } from '../contexts/HandleConfigContext';
 import { useConnectionStateForHandle, useOptionsStore } from '../hooks';

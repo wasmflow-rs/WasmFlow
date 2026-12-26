@@ -1,12 +1,12 @@
-# `@wasmflow/react`
+# `@wasmflow-rs/react`
 
 React 18/19 bindings for **WasmFlow**, backed by Rust/WebAssembly with zero D3 and zero Zustand runtime dependencies.
 
 ## Features
 
 - Full component suite: `WasmFlow` / `ReactFlow`, `WasmFlowProvider` / `ReactFlowProvider`, `BatchProvider`, `Handle`, built-in nodes and edges, `Background`, `Controls`, `MiniMap`, `NodeResizer`, `NodeToolbar`, `EdgeToolbar`, `EdgeLabelRenderer`, `ViewportPortal`, and `Panel`.
-- Hooks backed by `useSyncExternalStore` and the shared Rust/WASM engine via `@wasmflow/system`.
-- Self-contained flat stylesheets (`@wasmflow/react/style.css`, `@wasmflow/react/base.css`, `@wasmflow/react/xy-theme.css`).
+- Hooks backed by `useSyncExternalStore` and the shared Rust/WASM engine via `@wasmflow-rs/system`.
+- Self-contained flat stylesheets (`@wasmflow-rs/react/style.css`, `@wasmflow-rs/react/base.css`, `@wasmflow-rs/react/xy-theme.css`).
 
 ## Quick Start
 
@@ -21,8 +21,8 @@ import {
   useNodesState,
   useEdgesState,
   addEdge,
-} from '@wasmflow/react';
-import '@wasmflow/react/style.css';
+} from '@wasmflow-rs/react';
+import '@wasmflow-rs/react/style.css';
 
 export function App() {
   const [ready, setReady] = useState(false);

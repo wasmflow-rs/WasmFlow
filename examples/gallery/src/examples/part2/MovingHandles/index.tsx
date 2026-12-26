@@ -16,7 +16,7 @@ import {
   type NodeTypes,
   type OnConnect,
   type OnNodesChange,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 import MovingHandleNode from './MovingHandleNode';
 

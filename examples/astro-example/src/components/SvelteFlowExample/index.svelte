@@ -10,8 +10,8 @@
     ViewportPortal,
     type Node,
     type Edge,
-  } from '@wasmflow/svelte';
-  import '@wasmflow/svelte/style.css';
+  } from '@wasmflow-rs/svelte';
+  import '@wasmflow-rs/svelte/style.css';
 
   let ready = $state(false);
 

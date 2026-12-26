@@ -59,10 +59,10 @@ importers:
       '@types/react-dom':
         specifier: ^19.1.0
         version: 19.3.0(@types/react@19.3.4)
-      '@wasmflow/react':
+      '@wasmflow-rs/react':
         specifier: workspace:*
         version: link:../../packages/react
-      '@wasmflow/svelte':
+      '@wasmflow-rs/svelte':
         specifier: workspace:*
         version: link:../../packages/svelte
       astro:
@@ -80,10 +80,10 @@ importers:
 
   examples/gallery:
     dependencies:
-      '@wasmflow/react':
+      '@wasmflow-rs/react':
         specifier: workspace:*
         version: link:../../packages/react
-      '@wasmflow/system':
+      '@wasmflow-rs/system':
         specifier: workspace:*
         version: link:../../packages/system
       react:
@@ -111,10 +111,10 @@ importers:
 
   examples/svelte-gallery:
     dependencies:
-      '@wasmflow/svelte':
+      '@wasmflow-rs/svelte':
         specifier: workspace:*
         version: link:../../packages/svelte
-      '@wasmflow/system':
+      '@wasmflow-rs/system':
         specifier: workspace:*
         version: link:../../packages/system
       svelte:
@@ -136,10 +136,10 @@ importers:
 
   examples/vue-gallery:
     dependencies:
-      '@wasmflow/system':
+      '@wasmflow-rs/system':
         specifier: workspace:*
         version: link:../../packages/system
-      '@wasmflow/vue':
+      '@wasmflow-rs/vue':
         specifier: workspace:*
         version: link:../../packages/vue
       vue:
@@ -161,7 +161,7 @@ importers:
 
   packages/react:
     dependencies:
-      '@wasmflow/system':
+      '@wasmflow-rs/system':
         specifier: workspace:*
         version: link:../system
     devDependencies:
@@ -183,7 +183,7 @@ importers:
 
   packages/svelte:
     dependencies:
-      '@wasmflow/system':
+      '@wasmflow-rs/system':
         specifier: workspace:*
         version: link:../system
     devDependencies:
@@ -217,7 +217,7 @@ importers:
 
   packages/vue:
     dependencies:
-      '@wasmflow/system':
+      '@wasmflow-rs/system':
         specifier: workspace:*
         version: link:../system
     devDependencies:

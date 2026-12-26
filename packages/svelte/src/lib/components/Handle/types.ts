@@ -1,4 +1,4 @@
-import type { Connection, HandleType, NodeConnection, Position } from '@wasmflow/system';
+import type { Connection, HandleType, NodeConnection, Position } from '@wasmflow-rs/system';
 import type { Snippet } from 'svelte';
 import type { ClassValue, HTMLAttributes } from 'svelte/elements';
 import type { IsValidConnection } from '../../types/index.js';

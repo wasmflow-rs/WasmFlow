@@ -5,7 +5,7 @@ import type {
   Padding,
   ViewportHelperFunctionOptions,
   XYPosition,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 
 import type { Edge } from './edges.js';
 import type { InternalNode, Node } from './nodes.js';
@@ -67,12 +67,12 @@ export type ChangesetLike<ElementType, ChangeType> = {
   applyTo: (elements: ElementType[]) => ElementType[];
 };
 
-export type NodeChangeFor<NodeType extends Node = Node> = import('@wasmflow/system').NodeChange<
+export type NodeChangeFor<NodeType extends Node = Node> = import('@wasmflow-rs/system').NodeChange<
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   NodeType & { style?: any }
 >;
 
-export type EdgeChangeFor<EdgeType extends Edge = Edge> = import('@wasmflow/system').EdgeChange<
+export type EdgeChangeFor<EdgeType extends Edge = Edge> = import('@wasmflow-rs/system').EdgeChange<
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   EdgeType & { style?: any; label?: any }
 >;

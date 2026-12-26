@@ -5,7 +5,7 @@ import {
   isClickAfterConnectionDrag,
   Position,
   type NodeConnection,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import { computed, getCurrentInstance, onMounted, watch } from 'vue';
 import { useHandle, useInternalNode, useNodeId, useVueFlow, useVueFlowStore } from '../../composables';
 import { handleKey, useConnectionSignals } from '../../composables/useConnectionSignals';

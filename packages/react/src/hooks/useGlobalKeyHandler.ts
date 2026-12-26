@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { KeyCode } from '@wasmflow/system';
+import type { KeyCode } from '@wasmflow-rs/system';
 import { useStoreApi } from '../contexts';
 import { useIsomorphicLayoutEffect } from './useIsomorphicLayoutEffect';
 import { useKeyPress } from './useKeyPress';

@@ -1,4 +1,4 @@
-import type { Edge, Node } from '@wasmflow/vue';
+import type { Edge, Node } from '@wasmflow-rs/vue';
 import { shallowRef } from 'vue';
 import { defineStore } from './miniStore';
 

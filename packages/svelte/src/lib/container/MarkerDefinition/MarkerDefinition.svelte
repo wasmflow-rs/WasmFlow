@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createMarkerIds } from '@wasmflow/system';
+  import { createMarkerIds } from '@wasmflow-rs/system';
   import { useSvelteFlowStore } from '../../store/index.js';
   import { toEngineEdge } from '../../utils/index.js';
   import Marker from './Marker.svelte';

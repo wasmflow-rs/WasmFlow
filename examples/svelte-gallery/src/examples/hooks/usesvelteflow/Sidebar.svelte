@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { useEdges, useNodes, useSvelteFlow, useViewport } from '@wasmflow/svelte';
+  import { useEdges, useNodes, useSvelteFlow, useViewport } from '@wasmflow-rs/svelte';
 
   const {
     zoomIn,

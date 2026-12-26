@@ -1,6 +1,6 @@
 import type { Component } from 'svelte';
 import type { ClassValue, DOMAttributes, HTMLAttributes } from 'svelte/elements';
-import type { InternalNodeBase, NodeBase, Position } from '@wasmflow/system';
+import type { InternalNodeBase, NodeBase, Position } from '@wasmflow-rs/system';
 
 export type Node<
   NodeData extends Record<string, unknown> = Record<string, unknown>,

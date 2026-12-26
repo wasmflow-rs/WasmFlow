@@ -1,4 +1,4 @@
-import type { HandleType, NodeConnection } from '@wasmflow/system';
+import type { HandleType, NodeConnection } from '@wasmflow-rs/system';
 import { getNodeIdContext, useSvelteFlowStore } from '../store/index.js';
 import { areConnectionMapsEqual, handleConnectionChange } from '../utils/index.js';
 

@@ -1,4 +1,4 @@
-import { getDimensions, getHandleBounds, WasmDrag } from '@wasmflow/system';
+import { getDimensions, getHandleBounds, WasmDrag } from '@wasmflow-rs/system';
 import { computed, defineComponent, h, onMounted, onUnmounted, provide, shallowRef, toRaw, watch, watchEffect } from 'vue';
 import { useVueFlow, useVueFlowStore } from '../../composables';
 import { NodeId, NodeRef } from '../../context';

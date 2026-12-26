@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getBezierPath } from '@wasmflow/system';
+  import { getBezierPath } from '@wasmflow-rs/system';
   import BaseEdge from './BaseEdge.svelte';
   import type { BezierEdgeProps } from '../../types/index.js';
 

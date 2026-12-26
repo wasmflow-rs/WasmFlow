@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Panel, useVueFlow } from '@wasmflow/vue';
+import { Panel, useVueFlow } from '@wasmflow-rs/vue';
 import { ref } from 'vue';
 
 const STORAGE_KEY = 'wasmflow-vue-save-restore';

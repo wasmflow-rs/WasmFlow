@@ -29,7 +29,7 @@ import {
   type Viewport,
   type ViewportHelperFunctionOptions,
   type XYPosition,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import { computed, markRaw, reactive, toRaw } from 'vue';
 import type {
   Edge,

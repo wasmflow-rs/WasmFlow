@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { getBezierPath, Position, type ConnectionLineProps } from '@wasmflow/vue';
+import { getBezierPath, Position, type ConnectionLineProps } from '@wasmflow-rs/vue';
 import { computed } from 'vue';
 
 defineOptions({ inheritAttrs: false });

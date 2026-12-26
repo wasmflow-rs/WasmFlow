@@ -1,4 +1,4 @@
-import { isEdgeBase, isNodeBase, type XYPosition } from '@wasmflow/system';
+import { isEdgeBase, isNodeBase, type XYPosition } from '@wasmflow-rs/system';
 import type { Edge } from '../types/edges.js';
 import type { Node } from '../types/nodes.js';
 

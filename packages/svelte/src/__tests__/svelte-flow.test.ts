@@ -30,7 +30,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('@wasmflow/svelte component & plugin rendering', () => {
+describe('@wasmflow-rs/svelte component & plugin rendering', () => {
   it('renders SvelteFlow with built-in/custom nodes, all 5 edge types, markers, Background, Controls, MiniMap, Panel, ViewportPortal, NodeResizer, NodeToolbar, EdgeToolbar, and hooks', async () => {
     const target = document.createElement('div');
     document.body.appendChild(target);

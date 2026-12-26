@@ -19,7 +19,7 @@ import {
   type NodeTypes,
   type OnNodeDrag,
   type WasmFlowInstance,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 import DebugNode from './DebugNode';
 

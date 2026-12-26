@@ -144,7 +144,7 @@ export {
   type ComputedEdgeGeometry,
   NodeChangeset,
   EdgeChangeset,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 
 // system utils & WASM lifecycle
 export {
@@ -194,4 +194,4 @@ export {
   updateChange,
   isNodeBase,
   isEdgeBase,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';

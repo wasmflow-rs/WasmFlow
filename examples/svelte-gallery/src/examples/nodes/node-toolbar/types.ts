@@ -1,4 +1,4 @@
-import type { Node, Position } from '@wasmflow/svelte';
+import type { Node, Position } from '@wasmflow-rs/svelte';
 
 export type ToolbarNode = Node<{
   toolbarVisible?: boolean;

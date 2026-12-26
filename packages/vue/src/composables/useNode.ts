@@ -1,4 +1,4 @@
-import { getConnectedEdges } from '@wasmflow/system';
+import { getConnectedEdges } from '@wasmflow-rs/system';
 import { computed, inject, shallowRef, toValue, type MaybeRefOrGetter } from 'vue';
 import { NodeRef } from '../context';
 import type { Node } from '../types';

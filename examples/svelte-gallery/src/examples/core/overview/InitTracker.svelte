@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { useNodesInitialized, useViewportInitialized } from '@wasmflow/svelte';
+  import { useNodesInitialized, useViewportInitialized } from '@wasmflow-rs/svelte';
 
   const nodesInitialized = useNodesInitialized();
   const viewportInitialized = useViewportInitialized();

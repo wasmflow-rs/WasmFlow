@@ -19,7 +19,7 @@ import {
   type EdgeMarker,
   type Node,
   type Viewport,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 import { DevToolsWidget } from './DevToolsWidget';
 
 type Props = { colorMode: 'light' | 'dark' };

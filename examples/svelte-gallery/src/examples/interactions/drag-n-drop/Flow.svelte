@@ -8,7 +8,7 @@
     useSvelteFlow,
     type Edge,
     type Node,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
   import Sidebar from './Sidebar.svelte';
   import type { ExampleProps } from '../../types';
 

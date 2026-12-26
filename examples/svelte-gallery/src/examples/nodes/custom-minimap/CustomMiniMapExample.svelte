@@ -7,7 +7,7 @@
     SvelteFlow,
     type Edge,
     type Node,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
   import CustomMiniMapNode from './CustomMiniMapNode.svelte';
   import type { ExampleProps } from '../../types';
 

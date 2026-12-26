@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { errorMessages } from '@wasmflow/system';
+import { errorMessages } from '@wasmflow-rs/system';
 import { useStoreApi } from '../contexts';
 import type { EdgeTypes, NodeTypes } from '../types';
 

@@ -4,7 +4,7 @@
     Position,
     useNodeConnections,
     useNodesData,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
   import { isTextNode } from './types';
 
   const connections = useNodeConnections(() => ({ handleType: 'target' }));

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ResizeControlVariant } from '@wasmflow/system';
+import { ResizeControlVariant } from '@wasmflow-rs/system';
 import { XY_RESIZER_HANDLE_POSITIONS, XY_RESIZER_LINE_POSITIONS } from '../../utils/system-helpers';
 import ResizeControl from './ResizeControl.vue';
 import type { NodeResizerEmits, NodeResizerProps } from './types';

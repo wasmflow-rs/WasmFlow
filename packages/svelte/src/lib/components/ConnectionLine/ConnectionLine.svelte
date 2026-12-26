@@ -7,7 +7,7 @@
     getSmoothStepPath,
     getStepPath,
     getStraightPath,
-  } from '@wasmflow/system';
+  } from '@wasmflow-rs/system';
   import { useSvelteFlowStore } from '../../store/index.js';
 
   const store = useSvelteFlowStore();

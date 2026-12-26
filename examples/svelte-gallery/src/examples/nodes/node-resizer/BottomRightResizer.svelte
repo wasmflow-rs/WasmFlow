@@ -5,7 +5,7 @@
     Position,
     ResizeControlVariant,
     type NodeProps,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
   import type { ResizeNode } from './types';
 
   let { data }: NodeProps<ResizeNode> = $props();

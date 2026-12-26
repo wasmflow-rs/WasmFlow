@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { getBezierPath, useInternalNode, type EdgeProps } from '@wasmflow/vue';
+import { getBezierPath, useInternalNode, type EdgeProps } from '@wasmflow-rs/vue';
 import { computed } from 'vue';
 import { getEdgeParams } from './floatingUtils';
 

@@ -10,7 +10,7 @@ import {
   type Connection,
   type Edge,
   type Node,
-} from '@wasmflow/vue';
+} from '@wasmflow-rs/vue';
 import { onMounted, shallowRef } from 'vue';
 
 const props = defineProps<{ colorMode?: 'light' | 'dark' }>();

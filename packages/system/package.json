@@ -1,16 +1,16 @@
 {
-  "name": "@wasmflow/system",
-  "version": "0.1.0",
+  "name": "@wasmflow-rs/system",
+  "version": "0.1.1",
   "description": "Zero-D3 TypeScript SDK backed by WasmFlow's Rust/WASM core engine",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/wasmflow/wasmflow.git",
+    "url": "https://github.com/wasmflow-rs/WasmFlow.git",
     "directory": "packages/system"
   },
-  "homepage": "https://github.com/wasmflow/wasmflow#readme",
+  "homepage": "https://github.com/wasmflow-rs/WasmFlow#readme",
   "bugs": {
-    "url": "https://github.com/wasmflow/wasmflow/issues"
+    "url": "https://github.com/wasmflow-rs/WasmFlow/issues"
   },
   "publishConfig": {
     "access": "public"

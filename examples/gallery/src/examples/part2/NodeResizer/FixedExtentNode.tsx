@@ -7,7 +7,7 @@ import {
   type CoordinateExtent,
   type Node,
   type NodeProps,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 type FixedExtentNodeType = Node<{ label: string; extent: CoordinateExtent }>;
 

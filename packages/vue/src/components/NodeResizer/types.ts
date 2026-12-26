@@ -7,7 +7,7 @@ import {
   type ResizeParams,
   type ResizeParamsWithDirection,
   type ShouldResize,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import type { Styles } from '../../types';
 
 export {

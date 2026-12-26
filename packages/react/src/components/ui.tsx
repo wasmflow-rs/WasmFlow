@@ -1,6 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { PanelPosition } from '@wasmflow/system';
+import type { PanelPosition } from '@wasmflow-rs/system';
 import { useOptionsStore } from '../hooks/storeHooks';
 import type { ProOptions } from '../types';
 

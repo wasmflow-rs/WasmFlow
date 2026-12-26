@@ -271,7 +271,7 @@ export const ALL_EXAMPLES: GalleryExample[] = [
     id: 'shadow-dom',
     title: 'Shadow DOM',
     category: 'Advanced & Stress',
-    description: 'Mount SvelteFlow inside an open ShadowRoot with inlined @wasmflow/svelte styles.',
+    description: 'Mount SvelteFlow inside an open ShadowRoot with inlined @wasmflow-rs/svelte styles.',
     component: ShadowDomExample,
   },
   {

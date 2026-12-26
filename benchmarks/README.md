@@ -3,7 +3,7 @@
 Reproducible performance and memory benchmarks comparing:
 
 1. **Native Rust core (`wasmflow-core`)** — [`crates/wasmflow-core/examples/bench.rs`](../crates/wasmflow-core/examples/bench.rs)
-2. **Compiled WASM in Node via `@wasmflow/system`** vs a **pure-JS O(N) baseline** — [`benchmarks/bench.mjs`](./bench.mjs)
+2. **Compiled WASM in Node via `@wasmflow-rs/system`** vs a **pure-JS O(N) baseline** — [`benchmarks/bench.mjs`](./bench.mjs)
 
 Both suites share zero extra Rust or npm dependencies and zero `@xyflow/*` imports.
 
@@ -48,7 +48,7 @@ For each graph size `N ∈ {1,000, 5,000, 10,000}`:
 | --- | --- | --- |
 | Rust & Node | **Graph adoption** | `set_nodes`/`setNodes` + `set_edges`/`setEdges` (subflow resolution, connection lookup, `SpatialGrid` build). Warmup excluded; averaged over 5 runs (3 for 10k). |
 | Rust & Node | **Viewport culling (60 frames)** | Rust times `visible_node_ids` + `visible_edge_ids` (avg / p50 / p95 ms). Node compares `WasmFlowEngine.getVisibleNodeIds(true)` vs pure-JS O(N) `getNodesInside` (avg / p95 ms, speedup ratio). |
-| Rust & Node | **Batch SVG edge paths** | Precomputed endpoints fed through `getBezierPath` and `getSmoothStepPath` for all `1.5×N` edges. Node calls the real exported `@wasmflow/system` per-call wrappers. |
+| Rust & Node | **Batch SVG edge paths** | Precomputed endpoints fed through `getBezierPath` and `getSmoothStepPath` for all `1.5×N` edges. Node calls the real exported `@wasmflow-rs/system` per-call wrappers. |
 | Rust | **MiniMap layout** | `compute_minimap_layout` averaged over 10 runs (5 for 10k). |
 | Node | **60-frame interactive loop** | Per-frame `setViewport` + `getVisibleNodeIds(true)` + `getVisibleEdgeIds(true)` + `computeMiniMapLayout(200, 150, 5)`, reporting avg/p95 ms and simulated max FPS (`1000 / avgMs`). |
 | Node | **Memory footprint** | Exact `WebAssembly.Memory.buffer.byteLength` (captured before warmup for each size, after adopt, delta, peak) plus V8 `process.memoryUsage().heapUsed` deltas. |

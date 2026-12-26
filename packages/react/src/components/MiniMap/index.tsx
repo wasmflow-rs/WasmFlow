@@ -14,7 +14,7 @@ import {
   type MiniMapLayout,
   type PanelPosition,
   type XYPosition,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import { Panel } from '../ui';
 import { useStoreApi } from '../../contexts';
 import { useNodesStore, useOptionsStore, useViewportStore } from '../../hooks/storeHooks';

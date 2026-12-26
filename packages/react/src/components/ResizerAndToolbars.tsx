@@ -18,7 +18,7 @@ import {
   type OnResizeStart,
   type ResizeControlDirection,
   type ShouldResize,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import { useNodeId, useStoreApi } from '../contexts';
 import { useNodesStore, useOptionsStore, useViewportStore } from '../hooks';
 

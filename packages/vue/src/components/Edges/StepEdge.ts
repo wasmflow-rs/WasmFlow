@@ -1,4 +1,4 @@
-import { getStepPath, Position } from '@wasmflow/system';
+import { getStepPath, Position } from '@wasmflow-rs/system';
 import { defineComponent } from 'vue';
 import type { StepEdgeProps } from '../../types';
 import { baseEdgeProps, createBaseEdgeRenderer } from './utils';

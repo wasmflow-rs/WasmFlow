@@ -1,16 +1,16 @@
 {
-  "name": "@wasmflow/react",
-  "version": "0.1.0",
+  "name": "@wasmflow-rs/react",
+  "version": "0.1.1",
   "description": "Full-parity React bindings for WasmFlow backed by Rust/WASM",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/wasmflow/wasmflow.git",
+    "url": "https://github.com/wasmflow-rs/WasmFlow.git",
     "directory": "packages/react"
   },
-  "homepage": "https://github.com/wasmflow/wasmflow#readme",
+  "homepage": "https://github.com/wasmflow-rs/WasmFlow#readme",
   "bugs": {
-    "url": "https://github.com/wasmflow/wasmflow/issues"
+    "url": "https://github.com/wasmflow-rs/WasmFlow/issues"
   },
   "publishConfig": {
     "access": "public"
@@ -50,7 +50,7 @@
     "dist"
   ],
   "dependencies": {
-    "@wasmflow/system": "workspace:*"
+    "@wasmflow-rs/system": "workspace:*"
   },
   "peerDependencies": {
     "react": ">=18",

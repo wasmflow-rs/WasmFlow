@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import type { EdgeChange, NodeChange } from '@wasmflow/system';
+import type { EdgeChange, NodeChange } from '@wasmflow-rs/system';
 import { useStoreApi } from '../../contexts';
 import { getElementsDiffChanges } from '../../utils/changes';
 import type { Edge, Node } from '../../types';

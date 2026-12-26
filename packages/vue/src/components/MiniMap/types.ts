@@ -1,4 +1,4 @@
-import type { PanelPosition } from '@wasmflow/system';
+import type { PanelPosition } from '@wasmflow-rs/system';
 import type { InjectionKey, Slots as VueSlots } from 'vue';
 import type { Edge, InternalNode, Node } from '../../types';
 

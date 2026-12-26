@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Background, Controls, VueFlow, VueFlowProvider, type Edge, type Node } from '@wasmflow/vue';
+import { Background, Controls, VueFlow, VueFlowProvider, type Edge, type Node } from '@wasmflow-rs/vue';
 import { shallowRef } from 'vue';
 import SaveRestoreControls from './SaveRestoreControls.vue';
 

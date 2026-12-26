@@ -1,4 +1,4 @@
-import type { Align, Position } from '@wasmflow/system';
+import type { Align, Position } from '@wasmflow-rs/system';
 import type { Snippet } from 'svelte';
 import type { ClassValue, HTMLAttributes } from 'svelte/elements';
 

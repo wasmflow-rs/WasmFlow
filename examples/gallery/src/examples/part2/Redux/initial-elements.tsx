@@ -1,4 +1,4 @@
-import { MarkerType, type Node, type Edge } from '@wasmflow/react';
+import { MarkerType, type Node, type Edge } from '@wasmflow-rs/react';
 
 export const nodes: Node[] = [
   {

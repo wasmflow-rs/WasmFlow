@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { MiniMapNodeProps } from '@wasmflow/svelte';
+  import type { MiniMapNodeProps } from '@wasmflow-rs/svelte';
 
   let { id, x = 0, y = 0, width = 120, height = 40, selected = false }: MiniMapNodeProps = $props();
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Background, Panel, SvelteFlow, type Edge, type Node } from '@wasmflow/svelte';
+  import { Background, Panel, SvelteFlow, type Edge, type Node } from '@wasmflow-rs/svelte';
   import type { ExampleProps } from '../types';
 
   let { colorMode }: ExampleProps = $props();

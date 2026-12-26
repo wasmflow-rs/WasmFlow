@@ -19,7 +19,7 @@ const edges: Edge[] = [
   { id: 'e2-3', source: '2', target: '3' },
 ];
 
-describe('@wasmflow/vue selection & keyboard a11y', () => {
+describe('@wasmflow-rs/vue selection & keyboard a11y', () => {
   it('supports single selection, multi-selection toggle, and deduplicated selectionChange', async () => {
     const onSelectionChange = vi.fn();
     const flow = await mountFlow({

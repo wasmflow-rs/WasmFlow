@@ -4,7 +4,7 @@
     isClickAfterConnectionDrag,
     startHandleConnection,
     type Connection,
-  } from '@wasmflow/system';
+  } from '@wasmflow-rs/system';
   import { getNodeIdContext, useSvelteFlowStore } from '../../store/index.js';
   import { useNodeConnections } from '../../hooks/useNodeConnections.svelte.js';
   import type { HandleProps } from './types.js';

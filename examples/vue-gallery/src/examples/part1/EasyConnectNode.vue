@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Handle, Position, useConnection, type NodeProps } from '@wasmflow/vue';
+import { Handle, Position, useConnection, type NodeProps } from '@wasmflow-rs/vue';
 import { computed } from 'vue';
 
 defineOptions({ inheritAttrs: false });

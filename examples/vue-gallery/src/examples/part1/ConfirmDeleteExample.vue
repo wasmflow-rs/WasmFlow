@@ -8,7 +8,7 @@ import {
   type Edge,
   type Node,
   type OnBeforeDelete,
-} from '@wasmflow/vue';
+} from '@wasmflow-rs/vue';
 import { ref, shallowRef } from 'vue';
 
 const props = defineProps<{ colorMode?: 'light' | 'dark' }>();

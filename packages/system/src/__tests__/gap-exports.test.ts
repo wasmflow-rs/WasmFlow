@@ -47,7 +47,7 @@ function makeInternalNode(
   };
 }
 
-describe('gap parity exports (@wasmflow/system)', () => {
+describe('gap parity exports (@wasmflow-rs/system)', () => {
   it('exports resizer position constants and initialConnection', () => {
     expect(XY_RESIZER_HANDLE_POSITIONS).toEqual([
       'top-left',

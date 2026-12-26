@@ -1,6 +1,6 @@
 import { createApp, h } from 'vue';
-import { initWasm } from '@wasmflow/vue';
-import '@wasmflow/vue/style.css';
+import { initWasm } from '@wasmflow-rs/vue';
+import '@wasmflow-rs/vue/style.css';
 import './app.css';
 import App from './App.vue';
 

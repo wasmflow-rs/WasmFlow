@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ResizeControlVariant, type ControlLinePosition, type ControlPosition } from '@wasmflow/system';
+  import { ResizeControlVariant, type ControlLinePosition, type ControlPosition } from '@wasmflow-rs/system';
   import NodeResizeControl from './NodeResizeControl.svelte';
   import type { NodeResizerProps } from './types.js';
 

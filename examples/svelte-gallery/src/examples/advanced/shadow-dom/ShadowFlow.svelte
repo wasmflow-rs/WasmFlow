@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Background, Controls, SvelteFlow, type Edge, type Node } from '@wasmflow/svelte';
+  import { Background, Controls, SvelteFlow, type Edge, type Node } from '@wasmflow-rs/svelte';
 
   let {
     oninteract,

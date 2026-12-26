@@ -1,4 +1,4 @@
-import type { HandleType, XYPosition } from '@wasmflow/system';
+import type { HandleType, XYPosition } from '@wasmflow-rs/system';
 import type { Snippet } from 'svelte';
 import type { ClassValue, HTMLAttributes } from 'svelte/elements';
 

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { createMarkerIds, MarkerType } from '@wasmflow/system';
+import { createMarkerIds, MarkerType } from '@wasmflow-rs/system';
 import { computed } from 'vue';
 import { storeToRefs, useVueFlowStore } from '../../composables';
 

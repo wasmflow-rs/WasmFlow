@@ -109,7 +109,7 @@ const makeEdge = (id: string, source: string, target: string, extra?: Partial<Ed
   ...extra,
 });
 
-describe('@wasmflow/react parity exports', () => {
+describe('@wasmflow-rs/react parity exports', () => {
   it('exports all required components, hooks, guards, and runtime values', () => {
     expect(ReactFlow).toBe(WasmFlow);
     expect(ReactFlowProvider).toBe(WasmFlowProvider);

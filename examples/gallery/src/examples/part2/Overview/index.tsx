@@ -23,7 +23,7 @@ import {
   type SnapGrid,
   type Viewport,
   type WasmFlowInstance,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 const onNodeDragStart: OnNodeDrag = (_, node, nodes) => console.log('drag start', node, nodes);
 const onNodeDrag: OnNodeDrag = (_, node, nodes) => console.log('drag', node, nodes);

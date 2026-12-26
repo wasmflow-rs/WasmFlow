@@ -9,7 +9,7 @@
     type Edge,
     type Node,
     type Viewport,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
   import type { ExampleProps } from '../../types';
 
   let { colorMode }: ExampleProps = $props();

@@ -1,4 +1,4 @@
-import type { Node } from '@wasmflow/svelte';
+import type { Node } from '@wasmflow-rs/svelte';
 
 export type TextNodeType = Node<{ text: string }, 'text'>;
 export type UppercaseNodeType = Node<{ text: string }, 'uppercase'>;

@@ -11,7 +11,7 @@ import {
   type Edge,
   type Node,
   type NodeTypes,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 import CustomNode from './CustomNode';
 

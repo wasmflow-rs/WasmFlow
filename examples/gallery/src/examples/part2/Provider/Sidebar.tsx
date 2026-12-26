@@ -1,4 +1,4 @@
-import { useNodes, useViewport, useWasmFlow } from '@wasmflow/react';
+import { useNodes, useViewport, useWasmFlow } from '@wasmflow-rs/react';
 
 export default function Sidebar() {
   const { setNodes } = useWasmFlow();

@@ -60,7 +60,7 @@ import type {
   PositionChange,
   RemoveChange,
   SelectionChange,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import type { Component, ComputedRef, CSSProperties, Slot, VNode } from 'vue';
 import type { VueFlowError } from '../utils/errors';
 

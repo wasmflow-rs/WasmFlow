@@ -1,6 +1,6 @@
 {
-  "name": "@wasmflow/gallery",
-  "version": "0.1.0",
+  "name": "@wasmflow-rs/gallery",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,8 +10,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@wasmflow/react": "workspace:*",
-    "@wasmflow/system": "workspace:*",
+    "@wasmflow-rs/react": "workspace:*",
+    "@wasmflow-rs/system": "workspace:*",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

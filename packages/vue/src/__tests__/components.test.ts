@@ -68,7 +68,7 @@ const CustomNode = defineComponent({
   },
 });
 
-describe('@wasmflow/vue components', () => {
+describe('@wasmflow-rs/vue components', () => {
   it('renders VueFlow / WasmFlow with built-in & custom nodes, edges, plugins, and portals', async () => {
     const onZoomIn = vi.fn();
     const onMiniMapNodeClick = vi.fn();

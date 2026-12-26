@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { BaseEdge, EdgeLabelRenderer, getBezierPath, useVueFlow, type EdgeProps } from '@wasmflow/vue';
+import { BaseEdge, EdgeLabelRenderer, getBezierPath, useVueFlow, type EdgeProps } from '@wasmflow-rs/vue';
 import { computed } from 'vue';
 
 defineOptions({ inheritAttrs: false });

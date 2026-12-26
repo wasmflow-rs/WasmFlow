@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Position } from '@wasmflow/system';
+  import { Position } from '@wasmflow-rs/system';
   import Handle from '../Handle/Handle.svelte';
   import type { NodeProps } from '../../types/index.js';
 

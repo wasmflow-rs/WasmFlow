@@ -24,7 +24,7 @@ import {
   type NodeConnection,
   type Rect,
   type Transform,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import type { ConnectionLookup, DistributivePick, InternalNode, Node } from '../types';
 
 export {

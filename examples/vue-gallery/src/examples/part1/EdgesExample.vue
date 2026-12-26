@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Background, Controls, MarkerType, MiniMap, VueFlow, type Edge, type Node } from '@wasmflow/vue';
+import { Background, Controls, MarkerType, MiniMap, VueFlow, type Edge, type Node } from '@wasmflow-rs/vue';
 import { markRaw, shallowRef } from 'vue';
 import CustomEdge from './CustomEdge.vue';
 import CustomEdge2 from './CustomEdge2.vue';

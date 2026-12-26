@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { Viewport } from '@wasmflow/system';
+import type { Viewport } from '@wasmflow-rs/system';
 import { useStoreApi } from '../contexts';
 import { useOptionsStore } from './storeHooks';
 

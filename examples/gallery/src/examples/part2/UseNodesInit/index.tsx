@@ -13,7 +13,7 @@ import {
   type Edge,
   type Node,
   type OnConnect,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 const initialNodes: Node[] = [
   {

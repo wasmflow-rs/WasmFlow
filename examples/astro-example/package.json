@@ -2,7 +2,7 @@
   "name": "wasmflow-astro-example",
   "type": "module",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
@@ -16,8 +16,8 @@
     "@astrojs/svelte": "^8.1.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
-    "@wasmflow/react": "workspace:*",
-    "@wasmflow/svelte": "workspace:*",
+    "@wasmflow-rs/react": "workspace:*",
+    "@wasmflow-rs/svelte": "workspace:*",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "svelte": "^5.30.0"

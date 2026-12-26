@@ -10,7 +10,7 @@ import {
   nodeHasDimensions,
   shallowElementData,
   withResolvers,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import type { Edge, InternalNode, Node } from '../types';
 
 export {

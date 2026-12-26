@@ -1,5 +1,5 @@
 import { memo, type CSSProperties, type FC } from 'react';
-import { Handle, Position, useInternalNode, type NodeProps } from '@wasmflow/react';
+import { Handle, Position, useInternalNode, type NodeProps } from '@wasmflow-rs/react';
 
 const infoStyle: CSSProperties = { fontSize: 11 };
 const idStyle: CSSProperties = {

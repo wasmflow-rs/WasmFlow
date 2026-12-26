@@ -8,7 +8,7 @@ import {
   type NodeChange,
   type OnNodesChange,
   type PanelPosition,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 type ChangeInfoProps = {
   change: NodeChange;

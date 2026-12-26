@@ -1,4 +1,4 @@
-import { ResizeControlVariant, type ControlPosition } from '@wasmflow/system';
+import { ResizeControlVariant, type ControlPosition } from '@wasmflow-rs/system';
 
 export const DefaultPositions: Record<ResizeControlVariant, ControlPosition> = {
   [ResizeControlVariant.Line]: 'right',

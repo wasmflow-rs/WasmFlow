@@ -21,7 +21,7 @@ beforeAll(() => {
   ensureWasm();
 });
 
-describe('@wasmflow/vue subflows, layout & plugins', () => {
+describe('@wasmflow-rs/vue subflows, layout & plugins', () => {
   it('computes nested parentId absolute positions, drags children with parents, and clears isParent on detach', async () => {
     const flow = await mountFlow({
       nodes: [

@@ -1,7 +1,7 @@
-@import "@wasmflow/system/styles/init.css";
-@import "@wasmflow/system/styles/style.css";
-@import "@wasmflow/system/styles/xy-theme.css";
-@import "@wasmflow/system/styles/node-resizer.css";
+@import "@wasmflow-rs/system/styles/init.css";
+@import "@wasmflow-rs/system/styles/style.css";
+@import "@wasmflow-rs/system/styles/xy-theme.css";
+@import "@wasmflow-rs/system/styles/node-resizer.css";
 
 .wasm-flow__edge-label-btn {
   pointer-events: all;

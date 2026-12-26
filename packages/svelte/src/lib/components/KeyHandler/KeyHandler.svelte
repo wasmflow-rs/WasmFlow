@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { isInputDOMNode } from '@wasmflow/system';
+  import { isInputDOMNode } from '@wasmflow-rs/system';
   import { useSvelteFlow } from '../../hooks/useSvelteFlow.svelte.js';
   import { useSvelteFlowStore } from '../../store/index.js';
   import type { KeyDefinition } from '../../types/index.js';

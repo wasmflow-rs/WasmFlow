@@ -11,7 +11,7 @@ import {
   startHandleConnection,
   type Connection,
   type HandleType,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import { EdgeAnchor } from './Edges';
 import { useStoreApi } from '../contexts';
 import { useEdgesStore, useOptionsStore } from '../hooks/storeHooks';

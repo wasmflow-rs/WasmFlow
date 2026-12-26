@@ -8,7 +8,7 @@
     type Edge,
     type Node,
     type NodeTypes,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
   import TextNode from './TextNode.svelte';
   import UppercaseNode from './UppercaseNode.svelte';
   import ResultNode from './ResultNode.svelte';

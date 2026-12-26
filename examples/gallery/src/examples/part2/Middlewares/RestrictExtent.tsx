@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { experimental_useOnNodesChangeMiddleware, type NodeChange } from '@wasmflow/react';
+import { experimental_useOnNodesChangeMiddleware, type NodeChange } from '@wasmflow-rs/react';
 
 export function RestrictExtent({
   label = 'Restrict Extent',

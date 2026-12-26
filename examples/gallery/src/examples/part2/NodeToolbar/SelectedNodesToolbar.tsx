@@ -1,4 +1,4 @@
-import { NodeToolbar, useNodesStore, useShallow, type Node } from '@wasmflow/react';
+import { NodeToolbar, useNodesStore, useShallow, type Node } from '@wasmflow-rs/react';
 
 const selectedNodesSelector = (state: { nodes: Node[] }) =>
   state.nodes.filter((node) => node.selected).map((node) => node.id);

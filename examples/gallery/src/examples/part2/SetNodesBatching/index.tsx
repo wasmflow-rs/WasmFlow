@@ -9,7 +9,7 @@ import {
   useWasmFlow,
   Panel,
   type ColorMode,
-} from '@wasmflow/react';
+} from '@wasmflow-rs/react';
 
 const a = { id: 'a', data: { label: 'A' }, position: { x: 250, y: 5 } };
 const b = { id: 'b', data: { label: 'B' }, position: { x: 100, y: 100 } };

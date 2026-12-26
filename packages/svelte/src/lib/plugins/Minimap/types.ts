@@ -1,4 +1,4 @@
-import type { PanelPosition } from '@wasmflow/system';
+import type { PanelPosition } from '@wasmflow-rs/system';
 import type { Component } from 'svelte';
 import type { ClassValue, HTMLAttributes } from 'svelte/elements';
 import type { Node } from '../../types/index.js';

@@ -8,7 +8,7 @@
     type Edge,
     type Node,
     type NodeTypes,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
   import DebugNode from './DebugNode.svelte';
   import type { ExampleProps } from '../../types';
 

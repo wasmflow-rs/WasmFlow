@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { useNodesState, WasmFlow, WasmFlowProvider, type Node } from '@wasmflow/react';
+import { useNodesState, WasmFlow, WasmFlowProvider, type Node } from '@wasmflow-rs/react';
 
 function NodeSelectionBug({ colorMode }: { colorMode: 'light' | 'dark' }) {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([

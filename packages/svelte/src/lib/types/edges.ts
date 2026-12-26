@@ -7,7 +7,7 @@ import type {
   EdgePosition,
   SmoothStepPathOptions,
   StepPathOptions,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 
 import type { Node } from './nodes.js';
 

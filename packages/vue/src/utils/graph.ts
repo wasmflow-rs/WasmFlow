@@ -1,4 +1,4 @@
-import { isEdgeBase, isNodeBase, type Connection } from '@wasmflow/system';
+import { isEdgeBase, isNodeBase, type Connection } from '@wasmflow-rs/system';
 import type { Edge, InternalNode, Node, NodeLookup } from '../types';
 import { isInternalNodeBase, nodeHasDimensions } from './system-helpers';
 

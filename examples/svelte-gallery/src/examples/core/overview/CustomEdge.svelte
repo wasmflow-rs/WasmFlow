@@ -5,7 +5,7 @@
     getBezierPath,
     useEdges,
     type EdgeProps,
-  } from '@wasmflow/svelte';
+  } from '@wasmflow-rs/svelte';
 
   let props: EdgeProps = $props();
 

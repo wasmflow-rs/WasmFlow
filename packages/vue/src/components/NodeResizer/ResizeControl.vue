@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ResizeControlVariant, WasmResizer } from '@wasmflow/system';
+import { ResizeControlVariant, WasmResizer } from '@wasmflow-rs/system';
 import { computed, onUnmounted, shallowRef, toRaw, watchEffect } from 'vue';
 import { storeToRefs, useNodeId, useVueFlow, useVueFlowStore } from '../../composables';
 import type { NodeResizerEmits, ResizeControlProps } from './types';

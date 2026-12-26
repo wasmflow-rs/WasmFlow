@@ -1,6 +1,6 @@
 import { mount } from 'svelte';
-import { initWasm } from '@wasmflow/svelte';
-import '@wasmflow/svelte/style.css';
+import { initWasm } from '@wasmflow-rs/svelte';
+import '@wasmflow-rs/svelte/style.css';
 import './app.css';
 import App from './App.svelte';
 

@@ -1,4 +1,4 @@
-import type { EdgeChangeset, NodeChangeset } from '@wasmflow/system';
+import type { EdgeChangeset, NodeChangeset } from '@wasmflow-rs/system';
 import type { InjectionKey, ShallowRef } from 'vue';
 import { getCurrentInstance, inject } from 'vue';
 import type { Edge, Node, VueFlowInstance, VueFlowSlots, VueFlowState } from '../types';

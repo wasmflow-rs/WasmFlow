@@ -4,7 +4,7 @@ import {
   replaceChange,
   type EdgeChange,
   type NodeChange,
-} from '@wasmflow/system';
+} from '@wasmflow-rs/system';
 import type { Edge, InternalNode, Node } from '../types';
 
 /**
