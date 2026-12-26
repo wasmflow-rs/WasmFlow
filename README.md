@@ -67,6 +67,13 @@ flowchart LR
 | `pnpm run dev:vue` | Start the Vue 3 gallery dev server (`examples/vue-gallery`, 37 demos) |
 | `pnpm run lint:rust` | Run `cargo clippy --workspace --all-targets --all-features --offline -- -D warnings` |
 | `pnpm run fmt:rust` | Run `cargo fmt --all -- --check` |
+| `pnpm run ci:local` | Run the full CI pipeline locally (fmt, clippy, Rust tests, build, typecheck, JS tests, packaging, Astro, Playwright E2E) |
+| `pnpm run ci:local:fast` | Run the local CI pipeline without Playwright E2E (`--skip-e2e`; also honors `SKIP_E2E=1`) |
+| `pnpm run release:dry-run` | Run local CI plus offline dry-run packaging checks for Rust crates and npm packages (pass `-- --online` for live registry dry-runs, `-- --skip-ci` to skip CI) |
+| `pnpm run release:publish` | Publish Rust crates and npm packages locally using `cargo login` / `npm login` (requires a clean git tree; supports `-- --only=cargo|npm`) |
+| `pnpm run hooks:install` | Enable the optional `.githooks/pre-push` hook that runs `node scripts/ci-local.mjs` before `git push` |
+
+> Note: [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and [`.github/workflows/release.yml`](.github/workflows/release.yml) are configured as `workflow_dispatch`-only to conserve private-repo GitHub Actions minutes. Run `pnpm run ci:local` / `pnpm run release:dry-run` locally, or re-enable `push`/`pull_request`/`tags` triggers if quota resets or the repo is made public.
 
 ## Quick Start
 

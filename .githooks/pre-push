@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+set -eu
+
+if [ -d "/usr/bin" ]; then
+  PATH="/usr/bin:$PATH"
+  export PATH
+fi
+
+exec node scripts/ci-local.mjs

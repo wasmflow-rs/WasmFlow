@@ -1,12 +1,10 @@
 name: CI
 
 on:
-  push:
-    branches:
-      - main
-  pull_request:
-    branches:
-      - main
+  # Automatic push/pull_request triggers are disabled to conserve private-repo
+  # GitHub Actions minutes. Run `pnpm run ci:local` locally, or re-enable push/PR
+  # triggers when quota resets or if the repository is made public.
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always

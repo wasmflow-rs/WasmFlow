@@ -20,7 +20,12 @@
     "verify:packages": "node scripts/verify-packages.mjs",
     "test:e2e": "ASTRO_TELEMETRY_DISABLED=1 playwright test",
     "bench": "node benchmarks/bench.mjs",
-    "bench:rust": "cargo run --release --offline -p wasmflow-core --example bench"
+    "bench:rust": "cargo run --release --offline -p wasmflow-core --example bench",
+    "ci:local": "node scripts/ci-local.mjs",
+    "ci:local:fast": "node scripts/ci-local.mjs --skip-e2e",
+    "release:dry-run": "node scripts/release-local.mjs",
+    "release:publish": "node scripts/release-local.mjs --publish",
+    "hooks:install": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
