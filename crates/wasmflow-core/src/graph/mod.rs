@@ -159,9 +159,22 @@ pub fn get_nodes_inside(
 
     if let Some(grid) = spatial_grid {
         let query = Rect::new(pane_x, pane_y, pane_width, pane_height);
-        let mut included: FxHashSet<String> = grid.query_rect(&query).into_iter().collect();
+        if let Some(candidates) = grid.query_rect_with_always(&query) {
+            let mut matched: Vec<(usize, &str)> = Vec::with_capacity(candidates.len());
+            for id in candidates {
+                if let Some((idx, _, node)) = node_lookup.get_full(id) {
+                    if check_node(node) {
+                        matched.push((idx, node.node.id.as_str()));
+                    }
+                }
+            }
+            matched.sort_unstable_by_key(|(idx, _)| *idx);
+            return matched.into_iter().map(|(_, id)| id.to_string()).collect();
+        }
 
-        // Always keep unmeasured nodes (force initial render) and actively dragged nodes.
+        let mut included: FxHashSet<&str> = grid.query_rect_refs(&query).into_iter().collect();
+
+        // Fallback when spatial grid does not track always-included nodes (standalone callers).
         let mut result = Vec::new();
         for node in node_lookup.values() {
             if node.is_hidden() {
@@ -169,7 +182,7 @@ pub fn get_nodes_inside(
             }
             if (node.internals.handle_bounds.is_none()
                 || node.is_dragging()
-                || included.remove(&node.node.id))
+                || included.remove(node.node.id.as_str()))
                 && check_node(node)
             {
                 result.push(node.node.id.clone());

@@ -9,6 +9,7 @@ import {
   type Dimensions,
   type EdgeBase,
   type EdgeMarkerType,
+  type EdgePathBatchResult,
   type EdgePathResult,
   type EdgePosition,
   type EdgeToolbarAlignX,
@@ -218,6 +219,30 @@ export function getStepPath({
   return toTuple(
     getWasm().getStepPath(sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, offset) as EdgePathResult,
   );
+}
+
+export function getBezierPathsBatch(
+  coords: Float64Array,
+  positions: Uint8Array,
+  curvature?: number,
+): EdgePathBatchResult {
+  return getWasm().getBezierPathsBatch(coords, positions, curvature) as EdgePathBatchResult;
+}
+
+export function getSmoothStepPathsBatch(
+  coords: Float64Array,
+  positions: Uint8Array,
+  borderRadius?: number,
+  offset?: number,
+  stepPosition?: number,
+): EdgePathBatchResult {
+  return getWasm().getSmoothStepPathsBatch(
+    coords,
+    positions,
+    borderRadius,
+    offset,
+    stepPosition,
+  ) as EdgePathBatchResult;
 }
 
 export function getEdgeCenter(params: GetStraightPathParams): [number, number, number, number] {

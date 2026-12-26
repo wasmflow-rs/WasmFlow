@@ -14,6 +14,7 @@ import {
   DEV_WARN,
   errorMessages,
   getBezierPath,
+  getBezierPathsBatch,
   getBoundsOfBoxes,
   getBoundsOfRects,
   getConnectedEdges,
@@ -33,6 +34,7 @@ import {
   getOverlappingArea,
   getSimpleBezierPath,
   getSmoothStepPath,
+  getSmoothStepPathsBatch,
   getStepPath,
   getStraightPath,
   getViewportForBounds,
@@ -41,6 +43,7 @@ import {
   isRectFullyOverlapped,
   MarkerType,
   mergeAriaLabelConfig,
+  PositionCode,
   nodeHasDimensions,
   nodeToBox,
   nodeToRect,
@@ -286,6 +289,129 @@ describe('@wasmflow-rs/system WASM parity', () => {
     expect(engine.finishViewportTransition()).toEqual({ x: -200, y: -100, zoom: 2 });
     expect(engine.syncViewport({ x: 10, y: 20, zoom: 1 })).toBe(true);
     expect(engine.getViewport()).toEqual({ x: 10, y: 20, zoom: 1 });
+    engine.free();
+  });
+
+  it('matches single-call APIs across batch edge paths, cached MiniMap, updateViewportFrame, and 80-node engine sync', () => {
+    const coords = new Float64Array([
+      0, 0, 120, 180,
+      10, 40, 260, 80,
+      -50, 20, 40, -100,
+    ]);
+    const positions = new Uint8Array([
+      PositionCode.bottom, PositionCode.top,
+      PositionCode.right, PositionCode.left,
+      PositionCode.top, PositionCode.bottom,
+    ]);
+    const posNames = ['left', 'top', 'right', 'bottom'] as const;
+
+    const bezBatch = getBezierPathsBatch(coords, positions, 0.25);
+    const smoothBatch = getSmoothStepPathsBatch(coords, positions, 5, 20, 0.5);
+    expect(bezBatch.paths).toHaveLength(3);
+    expect(bezBatch.labels).toBeInstanceOf(Float64Array);
+    expect(bezBatch.labels.length).toBe(12);
+    expect(smoothBatch.paths).toHaveLength(3);
+    expect(smoothBatch.labels).toBeInstanceOf(Float64Array);
+    expect(smoothBatch.labels.length).toBe(12);
+
+    for (let i = 0; i < 3; i += 1) {
+      const c = i * 4;
+      const p = i * 2;
+      const [bp, blx, bly, box, boy] = getBezierPath({
+        sourceX: coords[c],
+        sourceY: coords[c + 1],
+        sourcePosition: posNames[positions[p]] as never,
+        targetX: coords[c + 2],
+        targetY: coords[c + 3],
+        targetPosition: posNames[positions[p + 1]] as never,
+        curvature: 0.25,
+      });
+      expect(bezBatch.paths[i]).toBe(bp);
+      expect(bezBatch.labels[c]).toBeCloseTo(blx, 12);
+      expect(bezBatch.labels[c + 1]).toBeCloseTo(bly, 12);
+      expect(bezBatch.labels[c + 2]).toBeCloseTo(box, 12);
+      expect(bezBatch.labels[c + 3]).toBeCloseTo(boy, 12);
+
+      const [sp, slx, sly, sox, soy] = getSmoothStepPath({
+        sourceX: coords[c],
+        sourceY: coords[c + 1],
+        sourcePosition: posNames[positions[p]] as never,
+        targetX: coords[c + 2],
+        targetY: coords[c + 3],
+        targetPosition: posNames[positions[p + 1]] as never,
+        borderRadius: 5,
+        offset: 20,
+        stepPosition: 0.5,
+      });
+      expect(smoothBatch.paths[i]).toBe(sp);
+      expect(smoothBatch.labels[c]).toBeCloseTo(slx, 12);
+      expect(smoothBatch.labels[c + 1]).toBeCloseTo(sly, 12);
+      expect(smoothBatch.labels[c + 2]).toBeCloseTo(sox, 12);
+      expect(smoothBatch.labels[c + 3]).toBeCloseTo(soy, 12);
+    }
+
+    // Build 80 nodes to verify multi-cell culling and batch MiniMap/frame parity.
+    const nodes = Array.from({ length: 80 }, (_, i) => ({
+      id: `n${i}`,
+      position: { x: (i % 10) * 200, y: Math.floor(i / 10) * 120 },
+      width: 140,
+      height: 60,
+      measured: { width: 140, height: 60 },
+      selected: i === 0,
+      data: { label: `Node ${i}` },
+    }));
+    const edges = Array.from({ length: 79 }, (_, i) => ({
+      id: `e${i}`,
+      source: `n${i}`,
+      target: `n${i + 1}`,
+    }));
+
+    const engine = new WasmFlowEngine({});
+    engine.setViewportSize(800, 600);
+    engine.setNodes(nodes);
+    engine.setEdges(edges);
+    engine.setViewportCoords(-120, -60, 1.0);
+
+    const full = engine.computeMiniMapLayout(200, 150, 5) as {
+      viewBox: string;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      viewScale: number;
+      viewBb: unknown;
+      maskPath: string;
+      nodes: Array<{ id: string; x: number; y: number; width: number; height: number; selected: boolean }>;
+    };
+    const mmVp = engine.computeMiniMapViewport(200, 150, 5);
+    const mmNodes = engine.getMiniMapNodes();
+    const mmRects = engine.getMiniMapNodeRects();
+    expect(mmVp).toEqual({
+      viewBox: full.viewBox,
+      x: full.x,
+      y: full.y,
+      width: full.width,
+      height: full.height,
+      viewScale: full.viewScale,
+      viewBb: full.viewBb,
+      maskPath: full.maskPath,
+    });
+    expect(mmNodes).toEqual(full.nodes);
+    expect(mmRects).toBeInstanceOf(Float64Array);
+    expect(mmRects.length).toBe(full.nodes.length * 5);
+    expect(mmRects[4]).toBe(1);
+    expect(mmRects[9]).toBe(0);
+
+    const frame = engine.updateViewportFrame(-120, -60, 1.0, 200, 150, 5, true) as {
+      viewport: { x: number; y: number; zoom: number };
+      visibleNodeIds: string[];
+      visibleEdgeIds: string[];
+      miniMapViewport: unknown;
+    };
+    expect(frame.viewport).toEqual(engine.getViewport());
+    expect(frame.visibleNodeIds).toEqual(engine.getVisibleNodeIds(true));
+    expect(frame.visibleEdgeIds).toEqual(engine.getVisibleEdgeIds(true));
+    expect(frame.miniMapViewport).toEqual(mmVp);
     engine.free();
   });
 });

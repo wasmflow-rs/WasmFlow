@@ -550,7 +550,7 @@ export type MiniMapNodeRect = {
   nodeType?: string;
 };
 
-export type MiniMapLayout = {
+export type MiniMapViewport = {
   viewBox: string;
   x: number;
   y: number;
@@ -559,7 +559,29 @@ export type MiniMapLayout = {
   viewScale: number;
   viewBb: Rect;
   maskPath: string;
+};
+
+export type MiniMapLayout = MiniMapViewport & {
   nodes: MiniMapNodeRect[];
+};
+
+export type ViewportFrameResult = {
+  viewport: Viewport;
+  visibleNodeIds: string[];
+  visibleEdgeIds: string[];
+  miniMapViewport: MiniMapViewport;
+};
+
+export type EdgePathBatchResult = {
+  paths: string[];
+  labels: Float64Array;
+};
+
+export const PositionCode: Record<Position, number> = {
+  [Position.Left]: 0,
+  [Position.Top]: 1,
+  [Position.Right]: 2,
+  [Position.Bottom]: 3,
 };
 
 export type AriaLabelConfig = {

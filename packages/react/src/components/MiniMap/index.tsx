@@ -2,6 +2,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   type ComponentType,
   type CSSProperties,
@@ -11,7 +12,8 @@ import {
 import {
   parsePixelValue,
   WasmMinimap,
-  type MiniMapLayout,
+  type MiniMapNodeRect,
+  type MiniMapViewport,
   type PanelPosition,
   type XYPosition,
 } from '@wasmflow-rs/system';
@@ -112,15 +114,21 @@ function MiniMapComponent<NodeType extends Node = Node>({
   const elementWidth = widthProp ?? parsePixelValue(style?.width, defaultWidth);
   const elementHeight = heightProp ?? parsePixelValue(style?.height, defaultHeight);
 
-  // Compute entire MiniMap layout in Rust/WASM
-  const layout = store.engine.computeMiniMapLayout(
+  // Cache MiniMap node rects across pan/zoom frames; recompute viewport/mask in O(1).
+  const minimapNodes = useMemo(
+    () => {
+      void nodeVersion;
+      return store.engine.getMiniMapNodes() as MiniMapNodeRect[];
+    },
+    [store, nodeVersion],
+  );
+  const layout = store.engine.computeMiniMapViewport(
     elementWidth,
     elementHeight,
     offsetScale,
-  ) as MiniMapLayout;
+  ) as MiniMapViewport;
   viewScaleRef.current = layout.viewScale;
 
-  void nodeVersion;
   void transform;
 
   useEffect(() => {
@@ -227,7 +235,7 @@ function MiniMapComponent<NodeType extends Node = Node>({
         }
       >
         {resolvedAriaLabel ? <title id={labelledBy}>{resolvedAriaLabel}</title> : null}
-        {layout.nodes.map((mn) => {
+        {minimapNodes.map((mn) => {
           if (mn.width === 0 || mn.height === 0) {
             return null;
           }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { WasmMinimap, type MiniMapLayout } from '@wasmflow-rs/system';
+  import { WasmMinimap, type MiniMapNodeRect, type MiniMapViewport } from '@wasmflow-rs/system';
   import Panel from '../../container/Panel/Panel.svelte';
   import { useSvelteFlowStore } from '../../store/index.js';
   import { mergeStyles } from '../../utils/index.js';
@@ -35,13 +35,19 @@
   let svgEl = $state<SVGSVGElement | null>(null);
   let controller: WasmMinimap | null = null;
 
-  const layout = $derived.by<MiniMapLayout>(() => {
+  const minimapNodes = $derived.by<MiniMapNodeRect[]>(() => {
+    void store.nodes;
+    void store.internalNodes;
+    return store.engine.getMiniMapNodes() as MiniMapNodeRect[];
+  });
+
+  const layout = $derived.by<MiniMapViewport>(() => {
     void store.nodes;
     void store.internalNodes;
     void store.viewport;
     void store.width;
     void store.height;
-    return store.engine.computeMiniMapLayout(width, height, offsetScale) as MiniMapLayout;
+    return store.engine.computeMiniMapViewport(width, height, offsetScale) as MiniMapViewport;
   });
 
   const panelStyle = $derived(
@@ -104,7 +110,7 @@
     role="img"
     aria-label={ariaLabel === null ? undefined : (ariaLabel ?? store.ariaLabelConfig['minimap.ariaLabel'])}
   >
-    {#each layout.nodes as nodeRect (nodeRect.id)}
+    {#each minimapNodes as nodeRect (nodeRect.id)}
       <NodeComponent
         id={nodeRect.id}
         x={nodeRect.x}

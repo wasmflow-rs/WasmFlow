@@ -15,6 +15,8 @@ pub struct SpatialGrid {
     ids: Vec<String>,
     id_to_slot: FxHashMap<String, usize>,
     rects: Vec<Option<Rect>>,
+    always_include: FxHashSet<usize>,
+    track_always_include: bool,
 }
 
 impl Default for SpatialGrid {
@@ -38,7 +40,27 @@ impl SpatialGrid {
             ids: Vec::new(),
             id_to_slot: FxHashMap::default(),
             rects: Vec::new(),
+            always_include: FxHashSet::default(),
+            track_always_include: false,
         }
+    }
+
+    /// Enables or disables tracking of always-included slots (e.g. unmeasured or dragging nodes).
+    pub fn set_track_always_include(&mut self, enabled: bool) {
+        self.track_always_include = enabled;
+        if !enabled {
+            self.always_include.clear();
+        }
+    }
+
+    /// Returns the number of grid cells overlapped by `rect`, or `None` if `rect` is non-finite.
+    #[must_use]
+    pub fn cell_span(&self, rect: Rect) -> Option<i64> {
+        let (min_cx, min_cy, max_cx, max_cy) = self.cell_range(rect)?;
+        Some(
+            (i64::from(max_cx) - i64::from(min_cx) + 1)
+                * (i64::from(max_cy) - i64::from(min_cy) + 1),
+        )
     }
 
     /// Clears all indexed entries.
@@ -47,6 +69,7 @@ impl SpatialGrid {
         self.ids.clear();
         self.id_to_slot.clear();
         self.rects.clear();
+        self.always_include.clear();
     }
 
     /// Rebuilds the entire spatial grid from an iterator of `(id, rect)` pairs.
@@ -57,25 +80,41 @@ impl SpatialGrid {
         }
     }
 
-    /// Inserts or updates a node's bounding rectangle in the grid.
+    /// Inserts or updates an entry's bounding rectangle in the grid.
     pub fn upsert(&mut self, id: &str, rect: Rect) {
-        if let Some(&slot) = self.id_to_slot.get(id) {
-            if let Some(prev) = self.rects[slot] {
-                if prev == rect {
-                    return;
-                }
-                self.remove_slot_from_cells(slot, prev);
-            }
-            self.rects[slot] = Some(rect);
-            self.insert_slot_into_cells(slot, rect);
-            return;
-        }
+        self.upsert_with_flags(id, rect, false);
+    }
 
-        let slot = self.ids.len();
-        self.ids.push(id.to_string());
-        self.id_to_slot.insert(id.to_string(), slot);
-        self.rects.push(Some(rect));
-        self.insert_slot_into_cells(slot, rect);
+    /// Inserts or updates an entry's bounding rectangle and whether it is always returned by queries.
+    pub fn upsert_with_flags(&mut self, id: &str, rect: Rect, always_include: bool) {
+        let slot = if let Some(&existing) = self.id_to_slot.get(id) {
+            if let Some(prev) = self.rects[existing] {
+                if prev != rect {
+                    self.remove_slot_from_cells(existing, prev);
+                    self.rects[existing] = Some(rect);
+                    self.insert_slot_into_cells(existing, rect);
+                }
+            } else {
+                self.rects[existing] = Some(rect);
+                self.insert_slot_into_cells(existing, rect);
+            }
+            existing
+        } else {
+            let slot = self.ids.len();
+            self.ids.push(id.to_string());
+            self.id_to_slot.insert(id.to_string(), slot);
+            self.rects.push(Some(rect));
+            self.insert_slot_into_cells(slot, rect);
+            slot
+        };
+
+        if self.track_always_include {
+            if always_include {
+                self.always_include.insert(slot);
+            } else {
+                self.always_include.remove(&slot);
+            }
+        }
     }
 
     /// Removes a node from the grid if present.
@@ -86,13 +125,43 @@ impl SpatialGrid {
         if let Some(prev) = self.rects[slot].take() {
             self.remove_slot_from_cells(slot, prev);
         }
+        self.always_include.remove(&slot);
     }
 
-    /// Returns all deduplicated node IDs whose indexed bounding rects overlap or share cells with `query`.
+    /// Returns all deduplicated node IDs whose indexed bounding rects overlap or touch `query`.
     #[must_use]
     pub fn query_rect(&self, query: &Rect) -> Vec<String> {
+        self.query_rect_refs(query)
+            .into_iter()
+            .map(str::to_string)
+            .collect()
+    }
+
+    /// Returns deduplicated borrowed IDs whose indexed bounding rects overlap or touch `query`.
+    #[must_use]
+    pub fn query_rect_refs(&self, query: &Rect) -> Vec<&str> {
+        self.query_rect_internal(query, false)
+    }
+
+    /// Returns deduplicated borrowed IDs overlapping `query` plus all always-included slots when tracking is enabled.
+    #[must_use]
+    pub fn query_rect_with_always(&self, query: &Rect) -> Option<Vec<&str>> {
+        if !self.track_always_include {
+            return None;
+        }
+        Some(self.query_rect_internal(query, true))
+    }
+
+    fn query_rect_internal(&self, query: &Rect, include_always: bool) -> Vec<&str> {
         let Some((min_cx, min_cy, max_cx, max_cy)) = self.cell_range(*query) else {
-            return Vec::new();
+            if !include_always || self.always_include.is_empty() {
+                return Vec::new();
+            }
+            return self
+                .always_include
+                .iter()
+                .map(|&slot| self.ids[slot].as_str())
+                .collect();
         };
 
         let span = (i64::from(max_cx) - i64::from(min_cx) + 1)
@@ -102,9 +171,12 @@ impl SpatialGrid {
         if span > 1024 || span > self.cells.len() as i64 * 4 {
             let mut result = Vec::new();
             for (slot, rect_opt) in self.rects.iter().enumerate() {
-                if let Some(r) = rect_opt {
+                let always = include_always && self.always_include.contains(&slot);
+                if always {
+                    result.push(self.ids[slot].as_str());
+                } else if let Some(r) = rect_opt {
                     if rects_touch_or_overlap(query, r) {
-                        result.push(self.ids[slot].clone());
+                        result.push(self.ids[slot].as_str());
                     }
                 }
             }
@@ -120,11 +192,18 @@ impl SpatialGrid {
                         if seen.insert(slot) {
                             if let Some(r) = self.rects[slot] {
                                 if rects_touch_or_overlap(query, &r) {
-                                    result.push(self.ids[slot].clone());
+                                    result.push(self.ids[slot].as_str());
                                 }
                             }
                         }
                     }
+                }
+            }
+        }
+        if include_always {
+            for &slot in &self.always_include {
+                if seen.insert(slot) {
+                    result.push(self.ids[slot].as_str());
                 }
             }
         }

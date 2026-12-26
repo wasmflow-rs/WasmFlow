@@ -27,6 +27,28 @@ pub struct MiniMapNodeRect {
     pub node_type: Option<String>,
 }
 
+/// Viewport geometry and cutout mask for the MiniMap SVG (independent of node rects).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MiniMapViewport {
+    /// SVG `viewBox` string `"x y width height"`.
+    pub view_box: String,
+    /// View box left X.
+    pub x: f64,
+    /// View box top Y.
+    pub y: f64,
+    /// View box width.
+    pub width: f64,
+    /// View box height.
+    pub height: f64,
+    /// Ratio of flow units per minimap SVG pixel.
+    pub view_scale: f64,
+    /// Current viewport bounding box in flow coordinates.
+    pub view_bb: Rect,
+    /// SVG mask cutout path `d` attribute (`fill-rule="evenodd"`).
+    pub mask_path: String,
+}
+
 /// Complete computed MiniMap SVG layout returned to the renderer.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,15 +73,15 @@ pub struct MiniMapLayout {
     pub nodes: Vec<MiniMapNodeRect>,
 }
 
-/// Computes the MiniMap SVG layout matching `@xyflow/react`'s `MiniMap.tsx`.
+/// Computes only the MiniMap SVG viewport, scale, and mask path using cached bounds (O(1) on pan/zoom).
 #[must_use]
-pub fn compute_minimap_layout(
+pub fn compute_minimap_viewport(
     store: &FlowStore,
     transform: Transform,
     flow_size: Dimensions,
     minimap_size: Dimensions,
     offset_scale: f64,
-) -> MiniMapLayout {
+) -> MiniMapViewport {
     let view_bb = Rect::new(
         -transform[0] / transform[2],
         -transform[1] / transform[2],
@@ -67,14 +89,18 @@ pub fn compute_minimap_layout(
         flow_size.height / transform[2],
     );
 
-    let has_visible = store.node_lookup.values().any(|n| !n.is_hidden());
-    let bounding_rect = if has_visible {
-        get_bounds_of_rects(
-            get_internal_nodes_bounds(&store.node_lookup, |n| !n.is_hidden()),
-            view_bb,
-        )
-    } else {
-        view_bb
+    let nodes_bounds = store.visible_nodes_bounds().or_else(|| {
+        if store.node_lookup.values().any(|n| !n.is_hidden()) {
+            Some(get_internal_nodes_bounds(&store.node_lookup, |n| {
+                !n.is_hidden()
+            }))
+        } else {
+            None
+        }
+    });
+    let bounding_rect = match nodes_bounds {
+        Some(bounds) => get_bounds_of_rects(bounds, view_bb),
+        None => view_bb,
     };
 
     let elem_w = minimap_size.width.max(1.0);
@@ -105,7 +131,28 @@ pub fn compute_minimap_layout(
         format_num(-view_bb.width),
     );
 
-    let nodes = store
+    MiniMapViewport {
+        view_box: format!(
+            "{} {} {} {}",
+            format_num(x),
+            format_num(y),
+            format_num(width),
+            format_num(height)
+        ),
+        x,
+        y,
+        width,
+        height,
+        view_scale,
+        view_bb,
+        mask_path,
+    }
+}
+
+/// Returns rectangles for all visible nodes to draw inside the MiniMap SVG.
+#[must_use]
+pub fn get_minimap_nodes(store: &FlowStore) -> Vec<MiniMapNodeRect> {
+    store
         .node_lookup
         .values()
         .filter(|n| !n.is_hidden())
@@ -121,23 +168,30 @@ pub fn compute_minimap_layout(
                 node_type: n.node.node_type.clone(),
             }
         })
-        .collect();
+        .collect()
+}
+
+/// Computes the MiniMap SVG layout matching `@xyflow/react`'s `MiniMap.tsx`.
+#[must_use]
+pub fn compute_minimap_layout(
+    store: &FlowStore,
+    transform: Transform,
+    flow_size: Dimensions,
+    minimap_size: Dimensions,
+    offset_scale: f64,
+) -> MiniMapLayout {
+    let vp = compute_minimap_viewport(store, transform, flow_size, minimap_size, offset_scale);
+    let nodes = get_minimap_nodes(store);
 
     MiniMapLayout {
-        view_box: format!(
-            "{} {} {} {}",
-            format_num(x),
-            format_num(y),
-            format_num(width),
-            format_num(height)
-        ),
-        x,
-        y,
-        width,
-        height,
-        view_scale,
-        view_bb,
-        mask_path,
+        view_box: vp.view_box,
+        x: vp.x,
+        y: vp.y,
+        width: vp.width,
+        height: vp.height,
+        view_scale: vp.view_scale,
+        view_bb: vp.view_bb,
+        mask_path: vp.mask_path,
         nodes,
     }
 }

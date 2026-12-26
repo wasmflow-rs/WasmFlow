@@ -916,3 +916,105 @@ pub fn js_compute_absolute_positions(nodes: JsValue, options: JsValue) -> Result
         parent_children,
     })
 }
+
+fn decode_position_code(code: u8) -> Position {
+    match code {
+        0 => Position::Left,
+        1 => Position::Top,
+        2 => Position::Right,
+        _ => Position::Bottom,
+    }
+}
+
+fn build_batch_path_result(paths: js_sys::Array, labels: &[f64]) -> Result<JsValue, JsValue> {
+    let out = js_sys::Object::new();
+    js_sys::Reflect::set(&out, &JsValue::from_str("paths"), &paths)?;
+    js_sys::Reflect::set(
+        &out,
+        &JsValue::from_str("labels"),
+        &js_sys::Float64Array::from(labels),
+    )?;
+    Ok(out.into())
+}
+
+/// Batch-computes cubic bezier SVG paths and label metadata from packed typed arrays.
+///
+/// `coords` contains `4 * N` floats `[sx, sy, tx, ty, ...]` and `positions` contains `2 * N`
+/// bytes `[sourcePos, targetPos, ...]` encoded as `0 = left, 1 = top, 2 = right, 3 = bottom`.
+#[wasm_bindgen(js_name = getBezierPathsBatch)]
+pub fn js_get_bezier_paths_batch(
+    coords: &[f64],
+    positions: &[u8],
+    curvature: Option<f64>,
+) -> Result<JsValue, JsValue> {
+    let count = (coords.len() / 4).min(positions.len() / 2);
+    let curv = curvature.unwrap_or(0.25);
+    let paths = js_sys::Array::new_with_length(count as u32);
+    let mut labels = Vec::with_capacity(count * 4);
+
+    for i in 0..count {
+        let c = i * 4;
+        let p = i * 2;
+        let res = get_bezier_path(
+            coords[c],
+            coords[c + 1],
+            decode_position_code(positions[p]),
+            coords[c + 2],
+            coords[c + 3],
+            decode_position_code(positions[p + 1]),
+            curv,
+        );
+        paths.set(i as u32, JsValue::from_str(&res.path));
+        labels.push(res.label_x);
+        labels.push(res.label_y);
+        labels.push(res.offset_x);
+        labels.push(res.offset_y);
+    }
+
+    build_batch_path_result(paths, &labels)
+}
+
+/// Batch-computes smooth-step SVG paths and label metadata from packed typed arrays.
+///
+/// `coords` contains `4 * N` floats `[sx, sy, tx, ty, ...]` and `positions` contains `2 * N`
+/// bytes `[sourcePos, targetPos, ...]` encoded as `0 = left, 1 = top, 2 = right, 3 = bottom`.
+#[wasm_bindgen(js_name = getSmoothStepPathsBatch)]
+pub fn js_get_smooth_step_paths_batch(
+    coords: &[f64],
+    positions: &[u8],
+    border_radius: Option<f64>,
+    offset: Option<f64>,
+    step_position: Option<f64>,
+) -> Result<JsValue, JsValue> {
+    let count = (coords.len() / 4).min(positions.len() / 2);
+    let br = border_radius.unwrap_or(5.0);
+    let off = offset.unwrap_or(20.0);
+    let sp = step_position.unwrap_or(0.5);
+    let paths = js_sys::Array::new_with_length(count as u32);
+    let mut labels = Vec::with_capacity(count * 4);
+
+    for i in 0..count {
+        let c = i * 4;
+        let p = i * 2;
+        let res = get_smooth_step_path(SmoothStepParams {
+            source_x: coords[c],
+            source_y: coords[c + 1],
+            source_position: decode_position_code(positions[p]),
+            target_x: coords[c + 2],
+            target_y: coords[c + 3],
+            target_position: decode_position_code(positions[p + 1]),
+            border_radius: br,
+            offset: off,
+            step_position: sp,
+            center_x: None,
+            center_y: None,
+        });
+        paths.set(i as u32, JsValue::from_str(&res.path));
+        labels.push(res.label_x);
+        labels.push(res.label_y);
+        labels.push(res.offset_x);
+        labels.push(res.offset_y);
+    }
+
+    build_batch_path_result(paths, &labels)
+}

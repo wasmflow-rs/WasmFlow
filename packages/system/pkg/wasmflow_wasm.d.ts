@@ -36,6 +36,10 @@ export class WasmFlowEngine {
      */
     computeMiniMapPan(delta_x: number, delta_y: number, view_scale: number, inverse_pan: boolean): any;
     /**
+     * Computes only the MiniMap SVG viewport, scale, and cutout mask path in O(1).
+     */
+    computeMiniMapViewport(minimap_width: number, minimap_height: number, offset_scale?: number | null): any;
+    /**
      * Computes target zoom from a MiniMap wheel event.
      */
     computeMiniMapZoom(delta_y: number, delta_mode: number, ctrl_key: boolean, is_mac: boolean, zoom_step: number): any;
@@ -95,6 +99,14 @@ export class WasmFlowEngine {
      * Returns telemetry metrics for the DevTools / Stress benchmark HUD.
      */
     getMetrics(): any;
+    /**
+     * Packs visible MiniMap node rects into a flat `Float64Array` (`[x, y, w, h, selected, ...]`).
+     */
+    getMiniMapNodeRects(): Float64Array;
+    /**
+     * Returns visible node rectangles for the MiniMap SVG (cache across pan/zoom frames).
+     */
+    getMiniMapNodes(): any;
     /**
      * Returns connections attached to a node (optionally filtered by handle type and ID).
      */
@@ -172,6 +184,10 @@ export class WasmFlowEngine {
      */
     setNodes(nodes: any): any;
     /**
+     * Sets the camera viewport using scalar coordinates (avoids JS object deserialization).
+     */
+    setViewportCoords(x: number, y: number, zoom: number): any;
+    /**
      * Updates container width/height used for culling and constraints.
      */
     setViewportSize(width: number, height: number): void;
@@ -223,6 +239,10 @@ export class WasmFlowEngine {
      * Updates an active resize gesture.
      */
     updateResize(flow_x: number, flow_y: number): any;
+    /**
+     * Updates viewport and returns visible node/edge IDs plus O(1) MiniMap viewport in one call.
+     */
+    updateViewportFrame(x: number, y: number, zoom: number, minimap_width: number, minimap_height: number, offset_scale?: number | null, only_render_visible?: boolean | null): any;
     /**
      * Applies wheel pan (`panOnScroll`).
      */
@@ -301,6 +321,14 @@ export function getBezierEdgeCenter(source_x: number, source_y: number, target_x
  * Computes a cubic bezier SVG path and label center.
  */
 export function getBezierPath(source_x: number, source_y: number, source_position: any, target_x: number, target_y: number, target_position: any, curvature?: number | null): any;
+
+/**
+ * Batch-computes cubic bezier SVG paths and label metadata from packed typed arrays.
+ *
+ * `coords` contains `4 * N` floats `[sx, sy, tx, ty, ...]` and `positions` contains `2 * N`
+ * bytes `[sourcePos, targetPos, ...]` encoded as `0 = left, 1 = top, 2 = right, 3 = bottom`.
+ */
+export function getBezierPathsBatch(coords: Float64Array | number[], positions: Uint8Array | number[], curvature?: number | null): any;
 
 /**
  * Returns the bounding box enclosing both boxes.
@@ -423,6 +451,14 @@ export function getSimpleBezierPath(source_x: number, source_y: number, source_p
 export function getSmoothStepPath(source_x: number, source_y: number, source_position: any, target_x: number, target_y: number, target_position: any, border_radius?: number | null, center_x?: number | null, center_y?: number | null, offset?: number | null, step_position?: number | null): any;
 
 /**
+ * Batch-computes smooth-step SVG paths and label metadata from packed typed arrays.
+ *
+ * `coords` contains `4 * N` floats `[sx, sy, tx, ty, ...]` and `positions` contains `2 * N`
+ * bytes `[sourcePos, targetPos, ...]` encoded as `0 = left, 1 = top, 2 = right, 3 = bottom`.
+ */
+export function getSmoothStepPathsBatch(coords: Float64Array | number[], positions: Uint8Array | number[], border_radius?: number | null, offset?: number | null, step_position?: number | null): any;
+
+/**
  * Computes a sharp right-angle step SVG path.
  */
 export function getStepPath(source_x: number, source_y: number, source_position: any, target_x: number, target_y: number, target_position: any, offset?: number | null): any;
@@ -515,6 +551,7 @@ export interface InitOutput {
     readonly evaluateAbsolutePosition: (a: any, b: any, c: number, d: number, e: any, f: any) => [number, number, number];
     readonly getBezierEdgeCenter: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
     readonly getBezierPath: (a: number, b: number, c: any, d: number, e: number, f: any, g: number, h: number) => [number, number, number];
+    readonly getBezierPathsBatch: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly getBoundsOfBoxes: (a: any, b: any) => [number, number, number];
     readonly getBoundsOfRects: (a: any, b: any) => [number, number, number];
     readonly getConnectedEdges: (a: any, b: any) => [number, number, number];
@@ -539,6 +576,7 @@ export interface InitOutput {
     readonly getRectsOverlappingArea: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => number;
     readonly getSimpleBezierPath: (a: number, b: number, c: any, d: number, e: number, f: any) => [number, number, number];
     readonly getSmoothStepPath: (a: number, b: number, c: any, d: number, e: number, f: any, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number) => [number, number, number];
+    readonly getSmoothStepPathsBatch: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
     readonly getStepPath: (a: number, b: number, c: any, d: number, e: number, f: any, g: number, h: number) => [number, number, number];
     readonly getStraightPath: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly getViewportForBounds: (a: any, b: number, c: number, d: number, e: number, f: any) => [number, number, number];
@@ -561,6 +599,7 @@ export interface InitOutput {
     readonly wasmflowengine_computeFitView: (a: number, b: any) => [number, number, number];
     readonly wasmflowengine_computeMiniMapLayout: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly wasmflowengine_computeMiniMapPan: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly wasmflowengine_computeMiniMapViewport: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly wasmflowengine_computeMiniMapZoom: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly wasmflowengine_computeSetCenter: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly wasmflowengine_constrainAutoPan: (a: number, b: number, c: number) => [number, number, number];
@@ -576,6 +615,8 @@ export interface InitOutput {
     readonly wasmflowengine_getInternalNodes: (a: number) => [number, number, number];
     readonly wasmflowengine_getIntersectingNodeIds: (a: number, b: any, c: number, d: number, e: number) => [number, number, number];
     readonly wasmflowengine_getMetrics: (a: number) => [number, number, number];
+    readonly wasmflowengine_getMiniMapNodeRects: (a: number) => any;
+    readonly wasmflowengine_getMiniMapNodes: (a: number) => [number, number, number];
     readonly wasmflowengine_getNodeConnections: (a: number, b: number, c: number, d: any, e: number, f: number) => [number, number, number];
     readonly wasmflowengine_getNodesInside: (a: number, b: any, c: number, d: number) => [number, number, number];
     readonly wasmflowengine_getViewport: (a: number) => [number, number, number];
@@ -596,6 +637,7 @@ export interface InitOutput {
     readonly wasmflowengine_setEdges: (a: number, b: any) => [number, number];
     readonly wasmflowengine_setNodes: (a: number, b: any) => [number, number, number];
     readonly wasmflowengine_setViewport: (a: number, b: any) => [number, number, number];
+    readonly wasmflowengine_setViewportCoords: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly wasmflowengine_setViewportSize: (a: number, b: number, c: number) => void;
     readonly wasmflowengine_startConnection: (a: number, b: number, c: number, d: any, e: number, f: number, g: number, h: number) => [number, number, number];
     readonly wasmflowengine_startDrag: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
@@ -608,6 +650,7 @@ export interface InitOutput {
     readonly wasmflowengine_updateNodeMeasurements: (a: number, b: any) => [number, number, number];
     readonly wasmflowengine_updateOptions: (a: number, b: any) => [number, number];
     readonly wasmflowengine_updateResize: (a: number, b: number, c: number) => [number, number, number];
+    readonly wasmflowengine_updateViewportFrame: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
     readonly wasmflowengine_wheelPan: (a: number, b: number, c: number, d: number, e: number, f: number, g: any, h: number) => [number, number, number];
     readonly wasmflowengine_wheelZoom: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
     readonly wasmflowengine_zoomAt: (a: number, b: number, c: number, d: number) => [number, number, number];

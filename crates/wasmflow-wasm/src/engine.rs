@@ -5,13 +5,22 @@ use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 use wasmflow_core::{
     change_parent_node, compute_minimap_layout, compute_minimap_pan_viewport,
-    compute_minimap_wheel_zoom, get_closest_handle, get_connections_from_lookup,
-    get_elements_to_remove, get_intersecting_node_ids, get_nodes_inside, get_viewport_for_bounds,
-    is_rect_intersecting, point_to_renderer_point, renderer_point_to_point, ConnectionEngine,
-    Dimensions, DragEngine, Edge, FitViewOptions, FlowOptions, FlowStore, HandleBounds, HandleType,
-    Node, NodeHandleBounds, Padding, PanOnScrollMode, PanZoomEngine, Rect, ResizeBoundaries,
-    ResizeControlDirection, ResizeEngine, Viewport, ViewportInterpolate, XYPosition,
+    compute_minimap_viewport, compute_minimap_wheel_zoom, get_closest_handle,
+    get_connections_from_lookup, get_elements_to_remove, get_intersecting_node_ids,
+    get_minimap_nodes, get_nodes_inside, get_viewport_for_bounds, is_rect_intersecting,
+    point_to_renderer_point, renderer_point_to_point, ConnectionEngine, Dimensions, DragEngine,
+    Edge, FitViewOptions, FlowOptions, FlowStore, HandleBounds, HandleType, Node, NodeHandleBounds,
+    Padding, PanOnScrollMode, PanZoomEngine, Rect, ResizeBoundaries, ResizeControlDirection,
+    ResizeEngine, Viewport, ViewportInterpolate, XYPosition,
 };
+
+fn strings_to_js_array(ids: Vec<String>) -> js_sys::Array {
+    let arr = js_sys::Array::new_with_length(ids.len() as u32);
+    for (idx, id) in ids.into_iter().enumerate() {
+        arr.set(idx as u32, JsValue::from_str(&id));
+    }
+    arr
+}
 
 /// Performance and size telemetry returned by [`WasmFlowEngine::get_metrics`].
 #[derive(Serialize)]
@@ -208,7 +217,7 @@ impl WasmFlowEngine {
             self.pan_zoom.viewport.to_transform(),
             cull,
         );
-        to_js(&ids)
+        Ok(strings_to_js_array(ids).into())
     }
 
     /// Returns visible edge IDs.
@@ -223,7 +232,7 @@ impl WasmFlowEngine {
             self.pan_zoom.viewport.to_transform(),
             cull,
         );
-        to_js(&ids)
+        Ok(strings_to_js_array(ids).into())
     }
 
     /// Batch-computes handle positions, SVG paths, and z-indices for all visible edges.
@@ -390,6 +399,58 @@ impl WasmFlowEngine {
     pub fn set_viewport(&mut self, viewport: JsValue) -> Result<JsValue, JsValue> {
         let vp: Viewport = from_js(viewport)?;
         to_js(&self.pan_zoom.set_viewport(vp))
+    }
+
+    /// Sets the camera viewport using scalar coordinates (avoids JS object deserialization).
+    #[wasm_bindgen(js_name = setViewportCoords)]
+    pub fn set_viewport_coords(&mut self, x: f64, y: f64, zoom: f64) -> Result<JsValue, JsValue> {
+        to_js(&self.pan_zoom.set_viewport(Viewport { x, y, zoom }))
+    }
+
+    /// Updates viewport and returns visible node/edge IDs plus O(1) MiniMap viewport in one call.
+    #[wasm_bindgen(js_name = updateViewportFrame)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn update_viewport_frame(
+        &mut self,
+        x: f64,
+        y: f64,
+        zoom: f64,
+        minimap_width: f64,
+        minimap_height: f64,
+        offset_scale: Option<f64>,
+        only_render_visible: Option<bool>,
+    ) -> Result<JsValue, JsValue> {
+        let vp = self.pan_zoom.set_viewport(Viewport { x, y, zoom });
+        let transform = vp.to_transform();
+        let cull = only_render_visible.unwrap_or(self.store.options.only_render_visible_elements);
+        let vis_nodes = self
+            .store
+            .visible_node_ids(self.pan_zoom.viewport_size, transform, cull);
+        let vis_edges = self
+            .store
+            .visible_edge_ids(self.pan_zoom.viewport_size, transform, cull);
+        let mm_vp = compute_minimap_viewport(
+            &self.store,
+            transform,
+            self.pan_zoom.viewport_size,
+            Dimensions::new(minimap_width, minimap_height),
+            offset_scale.unwrap_or(5.0),
+        );
+
+        let obj = js_sys::Object::new();
+        js_sys::Reflect::set(&obj, &JsValue::from_str("viewport"), &to_js(&vp)?)?;
+        js_sys::Reflect::set(
+            &obj,
+            &JsValue::from_str("visibleNodeIds"),
+            &strings_to_js_array(vis_nodes),
+        )?;
+        js_sys::Reflect::set(
+            &obj,
+            &JsValue::from_str("visibleEdgeIds"),
+            &strings_to_js_array(vis_edges),
+        )?;
+        js_sys::Reflect::set(&obj, &JsValue::from_str("miniMapViewport"), &to_js(&mm_vp)?)?;
+        Ok(obj.into())
     }
 
     /// Silently syncs the camera viewport from controlled props without emitting move callbacks.
@@ -861,6 +922,45 @@ impl WasmFlowEngine {
             offset_scale.unwrap_or(5.0),
         );
         to_js(&layout)
+    }
+
+    /// Computes only the MiniMap SVG viewport, scale, and cutout mask path in O(1).
+    #[wasm_bindgen(js_name = computeMiniMapViewport)]
+    pub fn compute_minimap_viewport(
+        &self,
+        minimap_width: f64,
+        minimap_height: f64,
+        offset_scale: Option<f64>,
+    ) -> Result<JsValue, JsValue> {
+        let vp = compute_minimap_viewport(
+            &self.store,
+            self.pan_zoom.viewport.to_transform(),
+            self.pan_zoom.viewport_size,
+            Dimensions::new(minimap_width, minimap_height),
+            offset_scale.unwrap_or(5.0),
+        );
+        to_js(&vp)
+    }
+
+    /// Returns visible node rectangles for the MiniMap SVG (cache across pan/zoom frames).
+    #[wasm_bindgen(js_name = getMiniMapNodes)]
+    pub fn get_minimap_nodes(&self) -> Result<JsValue, JsValue> {
+        to_js(&get_minimap_nodes(&self.store))
+    }
+
+    /// Packs visible MiniMap node rects into a flat `Float64Array` (`[x, y, w, h, selected, ...]`).
+    #[wasm_bindgen(js_name = getMiniMapNodeRects)]
+    pub fn get_minimap_node_rects(&self) -> js_sys::Float64Array {
+        let nodes = get_minimap_nodes(&self.store);
+        let mut packed = Vec::with_capacity(nodes.len() * 5);
+        for n in nodes {
+            packed.push(n.x);
+            packed.push(n.y);
+            packed.push(n.width);
+            packed.push(n.height);
+            packed.push(if n.selected { 1.0 } else { 0.0 });
+        }
+        js_sys::Float64Array::from(packed.as_slice())
     }
 
     /// Pans the viewport from a MiniMap pointer drag delta.

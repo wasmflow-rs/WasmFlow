@@ -1,5 +1,14 @@
 # WasmFlow
 
+[![wasmflow-core on crates.io](https://img.shields.io/crates/v/wasmflow-core.svg?label=wasmflow-core)](https://crates.io/crates/wasmflow-core)
+[![wasmflow-core docs.rs](https://img.shields.io/docsrs/wasmflow-core)](https://docs.rs/wasmflow-core)
+[![wasmflow-wasm on crates.io](https://img.shields.io/crates/v/wasmflow-wasm.svg?label=wasmflow-wasm)](https://crates.io/crates/wasmflow-wasm)
+[![@wasmflow-rs/system on npm](https://img.shields.io/npm/v/%40wasmflow-rs%2Fsystem.svg?label=%40wasmflow-rs%2Fsystem)](https://www.npmjs.com/package/@wasmflow-rs/system)
+[![@wasmflow-rs/react on npm](https://img.shields.io/npm/v/%40wasmflow-rs%2Freact.svg?label=%40wasmflow-rs%2Freact)](https://www.npmjs.com/package/@wasmflow-rs/react)
+[![@wasmflow-rs/svelte on npm](https://img.shields.io/npm/v/%40wasmflow-rs%2Fsvelte.svg?label=%40wasmflow-rs%2Fsvelte)](https://www.npmjs.com/package/@wasmflow-rs/svelte)
+[![@wasmflow-rs/vue on npm](https://img.shields.io/npm/v/%40wasmflow-rs%2Fvue.svg?label=%40wasmflow-rs%2Fvue)](https://www.npmjs.com/package/@wasmflow-rs/vue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Faithful Rust + WebAssembly rebuild of [`xyflow/xyflow`](https://github.com/xyflow/xyflow) with **zero D3**, **zero Zustand**, **zero `@vueuse/core`**, and **zero `@svelte-put/shortcut`** runtime dependencies.
 
 ## Architecture
@@ -36,10 +45,10 @@ flowchart LR
 
 ### Verified Metrics
 
-- **Automated tests**: **413** unit/integration tests passing (46 Rust + 60 `@wasmflow-rs/system` + 194 `@wasmflow-rs/react` + 49 `@wasmflow-rs/svelte` + 64 `@wasmflow-rs/vue`) + **21** real-Chromium Playwright E2E tests (`react`, `svelte`, `vue`, `astro`)
-- **Compiled WASM binary size**: `648.5 KiB` raw (`664,078` bytes) / `256.2 KiB` gzipped (`262,370` bytes) — down `52.6%` raw from initial `1,367.6 KiB` (`1,400,467` bytes) and down `9.5%` raw from `716.8 KiB` (`734,036` bytes) via `strip = "debuginfo"` + Binaryen `wasm-opt -Oz`; `wasmflow_wasm.js` glue shrunk `32.8%` from `110.5 KiB` (`113,170` bytes) to `74.3 KiB` (`76,085` bytes)
+- **Automated tests**: **417** unit/integration tests passing (49 Rust + 61 `@wasmflow-rs/system` + 194 `@wasmflow-rs/react` + 49 `@wasmflow-rs/svelte` + 64 `@wasmflow-rs/vue`) + **21** real-Chromium Playwright E2E tests (`react`, `svelte`, `vue`, `astro`)
+- **Compiled WASM binary size**: `670.8 KiB` raw (`686,875` bytes) / `265.1 KiB` gzipped (`271,431` bytes) — down `51.0%` raw from initial `1,367.6 KiB` (`1,400,467` bytes) via `strip = "debuginfo"` + Binaryen `wasm-opt -Oz`; `wasmflow_wasm.js` glue is `80.8 KiB` (`82,765` bytes, down `26.9%` from `110.5 KiB`)
 - **WASM store & connection delegation**: `@wasmflow-rs/system`'s `adoptUserNodes`, `updateAbsolutePositions`, `getConnectionLookupKey`, and `getConnectionStatus` delegate to Rust/WASM (`computeAdoptedInternals`, `computeAbsolutePositions`, and connection helpers) once initialized
-- **Benchmarks**: Native Rust (`wasmflow-core --release`) and Node WASM vs pure-JS baseline numbers for 1k / 5k / 10k nodes are documented in [benchmarks/README.md](benchmarks/README.md)
+- **Benchmarks**: At 10k nodes / 15k edges, O(K) node/edge spatial grids + O(1) cached MiniMap viewport deliver **`0.061 ms`** native Rust culling (**33.6× faster** than before), **`0.028 ms`** Node WASM culling (**5.81× faster** than pure-JS), and **`0.083 ms`/frame** (`12,085` simulated FPS, **16.26× faster** than pure-JS / **120.6× faster** than before) in [benchmarks/README.md](benchmarks/README.md)
 
 ## Prerequisites
 

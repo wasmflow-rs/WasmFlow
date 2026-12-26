@@ -380,3 +380,124 @@ fn spatial_grid_should_match_brute_force_over_2000_nodes() {
 
     assert_eq!(spatial_hits, brute_hits);
 }
+
+#[test]
+fn visible_node_ids_with_spatial_grid_matches_brute_force_with_special_flags() {
+    let mut store = FlowStore::new();
+    let mut nodes = Vec::with_capacity(2000);
+    for i in 0..2000 {
+        let col = (i % 50) as f64;
+        let row = (i / 50) as f64;
+        let mut n = make_node(&format!("n{i}"), col * 180.0, row * 110.0, 140.0, 60.0);
+        if i % 37 == 0 {
+            n.hidden = Some(true);
+        }
+        if i == 1995 {
+            n.dragging = Some(true);
+        }
+        if i != 1990 {
+            n.handles = Some(vec![wasmflow_core::NodeHandle {
+                id: Some("s".to_string()),
+                handle_type: wasmflow_core::HandleType::Source,
+                position: Position::Bottom,
+                x: 70.0,
+                y: 60.0,
+                width: Some(6.0),
+                height: Some(6.0),
+            }]);
+        }
+        nodes.push(n);
+    }
+    store.set_nodes(&nodes);
+
+    let transform = [-450.0, -280.0, 1.0];
+    let vp_size = Dimensions::new(800.0, 600.0);
+    let indexed = store.visible_node_ids(vp_size, transform, true);
+    let brute = get_nodes_inside(
+        &store.node_lookup,
+        Rect::new(0.0, 0.0, vp_size.width, vp_size.height),
+        transform,
+        true,
+        false,
+        None,
+    );
+    assert_eq!(indexed, brute);
+    assert!(indexed.contains(&"n1990".to_string()));
+    assert!(indexed.contains(&"n1995".to_string()));
+}
+
+#[test]
+fn visible_edge_ids_with_edge_grid_matches_brute_force_including_spanning_edge() {
+    let mut store = FlowStore::new();
+    let mut nodes = Vec::new();
+    for i in 0..500 {
+        let col = (i % 25) as f64;
+        let row = (i / 25) as f64;
+        nodes.push(make_node(
+            &format!("n{i}"),
+            col * 240.0,
+            row * 160.0,
+            150.0,
+            60.0,
+        ));
+    }
+    let mut edges = Vec::new();
+    for i in 0..499 {
+        edges.push(Edge {
+            id: format!("e{i}"),
+            source: format!("n{i}"),
+            target: format!("n{}", i + 1),
+            ..Default::default()
+        });
+    }
+    // Add a giant viewport-spanning edge whose endpoints sit far outside the viewport.
+    edges.push(Edge {
+        id: "e-spanning".to_string(),
+        source: "n0".to_string(),
+        target: "n499".to_string(),
+        ..Default::default()
+    });
+    store.set_nodes(&nodes);
+    store.set_edges(&edges);
+
+    let transform = [-2200.0, -1100.0, 1.0];
+    let vp_size = Dimensions::new(800.0, 600.0);
+    let indexed = store.visible_edge_ids(vp_size, transform, true);
+    let brute: Vec<String> = store
+        .edge_lookup
+        .values()
+        .filter(|e| {
+            let src = &store.node_lookup[&e.source];
+            let tgt = &store.node_lookup[&e.target];
+            is_edge_visible(src, tgt, vp_size.width, vp_size.height, transform)
+        })
+        .map(|e| e.id.clone())
+        .collect();
+    assert_eq!(indexed, brute);
+    assert!(indexed.contains(&"e-spanning".to_string()));
+}
+
+#[test]
+fn minimap_viewport_and_nodes_match_full_layout() {
+    let mut store = FlowStore::new();
+    store.set_nodes(&[
+        make_node("a", 0.0, 0.0, 120.0, 60.0),
+        make_node("b", 400.0, 250.0, 140.0, 80.0),
+    ]);
+    let transform = [-40.0, -20.0, 1.25];
+    let flow = Dimensions::new(1280.0, 720.0);
+    let mm = Dimensions::new(200.0, 150.0);
+    let full = compute_minimap_layout(&store, transform, flow, mm, 5.0);
+    let vp = compute_minimap_viewport(&store, transform, flow, mm, 5.0);
+    let nodes = get_minimap_nodes(&store);
+
+    assert_eq!(vp.view_box, full.view_box);
+    assert_eq!(vp.x, full.x);
+    assert_eq!(vp.y, full.y);
+    assert_eq!(vp.width, full.width);
+    assert_eq!(vp.height, full.height);
+    assert_eq!(vp.view_scale, full.view_scale);
+    assert_eq!(vp.view_bb, full.view_bb);
+    assert_eq!(vp.mask_path, full.mask_path);
+    assert_eq!(nodes, full.nodes);
+}

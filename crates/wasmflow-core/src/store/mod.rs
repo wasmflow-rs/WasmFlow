@@ -10,10 +10,13 @@ use crate::edges::{
     get_bezier_path, get_edge_position, get_elevated_edge_z_index, get_simple_bezier_path,
     get_smooth_step_path, get_step_path, get_straight_path, is_edge_visible, SmoothStepParams,
 };
-use crate::geometry::{get_viewport_for_bounds, internal_node_to_rect, snap_position};
+use crate::geometry::{
+    box_to_rect, get_bounds_of_boxes, get_viewport_for_bounds, internal_node_to_box,
+    internal_node_to_rect, snap_position,
+};
 use crate::graph::{get_internal_nodes_bounds, get_nodes_inside, SpatialGrid};
 use crate::types::{
-    ComputedEdgeGeometry, ConnectionMode, CoordinateExtent, Dimensions, Edge, InternalNode,
+    Box2D, ComputedEdgeGeometry, ConnectionMode, CoordinateExtent, Dimensions, Edge, InternalNode,
     MeasuredDimensions, Node, NodeChange, NodeExtent, NodeHandleBounds, NodeOrigin, Padding,
     Position, Rect, SnapGrid, Transform, Viewport, XYPosition, ZIndexMode, INFINITE_EXTENT,
 };
@@ -109,7 +112,7 @@ pub struct FitViewOptions {
 }
 
 /// Core stateful store owned by `WasmFlowEngine`.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct FlowStore {
     /// Ordered internal node lookup.
     pub node_lookup: IndexMap<String, InternalNode>,
@@ -121,6 +124,12 @@ pub struct FlowStore {
     pub connection_lookup: ConnectionLookup,
     /// Uniform-grid spatial index over internal nodes.
     pub spatial_grid: SpatialGrid,
+    /// Uniform-grid spatial index over edge bounding rectangles (512px cells).
+    pub edge_spatial_grid: SpatialGrid,
+    /// Edges spanning more than 32 cells in `edge_spatial_grid` (checked directly during culling).
+    pub large_edge_ids: Vec<String>,
+    edge_grid_built: bool,
+    cached_visible_nodes_bounds: Option<Rect>,
     /// Store configuration options.
     pub options: FlowOptions,
     /// Whether all non-hidden nodes have measured dimensions.
@@ -129,11 +138,50 @@ pub struct FlowStore {
     pub has_selected_nodes: bool,
 }
 
+impl Default for FlowStore {
+    fn default() -> Self {
+        Self {
+            node_lookup: IndexMap::new(),
+            parent_lookup: FxHashMap::default(),
+            edge_lookup: IndexMap::new(),
+            connection_lookup: ConnectionLookup::default(),
+            spatial_grid: SpatialGrid::default(),
+            edge_spatial_grid: SpatialGrid::new(512.0),
+            large_edge_ids: Vec::new(),
+            edge_grid_built: false,
+            cached_visible_nodes_bounds: None,
+            options: FlowOptions::default(),
+            nodes_initialized: false,
+            has_selected_nodes: false,
+        }
+    }
+}
+
+fn edge_visibility_rect(source_node: &InternalNode, target_node: &InternalNode) -> Rect {
+    let mut edge_box = get_bounds_of_boxes(
+        internal_node_to_box(source_node),
+        internal_node_to_box(target_node),
+    );
+    if edge_box.x == edge_box.x2 {
+        edge_box.x2 += 1.0;
+    }
+    if edge_box.y == edge_box.y2 {
+        edge_box.y2 += 1.0;
+    }
+    box_to_rect(edge_box)
+}
+
 impl FlowStore {
     /// Creates an empty store with default options.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Returns cached bounding box of all non-hidden nodes, or `None` when not computed or empty.
+    #[must_use]
+    pub const fn visible_nodes_bounds(&self) -> Option<Rect> {
+        self.cached_visible_nodes_bounds
     }
 
     /// Replaces the node list, resolves subflows, and rebuilds the spatial index.
@@ -152,20 +200,84 @@ impl FlowStore {
         self.nodes_initialized = res.nodes_initialized;
         self.has_selected_nodes = res.has_selected_nodes;
         self.rebuild_spatial_grid();
+        if !self.edge_lookup.is_empty() {
+            self.rebuild_edge_spatial_grid();
+        }
         res
     }
 
-    /// Replaces the edge list and updates `connection_lookup`.
+    /// Replaces the edge list, updates `connection_lookup`, and rebuilds the edge spatial grid.
     pub fn set_edges(&mut self, edges: &[Edge]) {
         update_connection_lookup(&mut self.connection_lookup, &mut self.edge_lookup, edges);
+        self.rebuild_edge_spatial_grid();
     }
 
-    /// Rebuilds the spatial grid from all current internal nodes.
+    /// Rebuilds the node spatial grid and caches visible node bounds in a single pass.
     pub fn rebuild_spatial_grid(&mut self) {
         self.spatial_grid.clear();
+        self.spatial_grid.set_track_always_include(true);
+        let mut bounds = Box2D::empty();
+        let mut has_visible = false;
         for (id, node) in &self.node_lookup {
-            self.spatial_grid.upsert(id, internal_node_to_rect(node));
+            let always = node.internals.handle_bounds.is_none() || node.is_dragging();
+            self.spatial_grid
+                .upsert_with_flags(id, internal_node_to_rect(node), always);
+            if !node.is_hidden() {
+                bounds = get_bounds_of_boxes(bounds, internal_node_to_box(node));
+                has_visible = true;
+            }
         }
+        self.cached_visible_nodes_bounds = if has_visible {
+            Some(box_to_rect(bounds))
+        } else {
+            None
+        };
+    }
+
+    /// Rebuilds the edge spatial grid and long-edge overflow list for O(K) viewport edge culling.
+    pub fn rebuild_edge_spatial_grid(&mut self) {
+        self.edge_spatial_grid.clear();
+        self.large_edge_ids.clear();
+        for (id, edge) in &self.edge_lookup {
+            if edge.hidden.unwrap_or(false) {
+                continue;
+            }
+            let (Some(src), Some(tgt)) = (
+                self.node_lookup.get(&edge.source),
+                self.node_lookup.get(&edge.target),
+            ) else {
+                continue;
+            };
+            if src.is_hidden() || tgt.is_hidden() {
+                continue;
+            }
+            let rect = edge_visibility_rect(src, tgt);
+            match self.edge_spatial_grid.cell_span(rect) {
+                Some(span) if span <= 32 => {
+                    self.edge_spatial_grid.upsert(id, rect);
+                }
+                _ => {
+                    self.large_edge_ids.push(id.clone());
+                }
+            }
+        }
+        self.edge_grid_built = true;
+    }
+
+    fn recompute_visible_nodes_bounds(&mut self) {
+        let mut bounds = Box2D::empty();
+        let mut has_visible = false;
+        for node in self.node_lookup.values() {
+            if !node.is_hidden() {
+                bounds = get_bounds_of_boxes(bounds, internal_node_to_box(node));
+                has_visible = true;
+            }
+        }
+        self.cached_visible_nodes_bounds = if has_visible {
+            Some(box_to_rect(bounds))
+        } else {
+            None
+        };
     }
 
     /// Updates measured dimensions and handle bounds for a single node, returning any emitted changes.
@@ -214,8 +326,9 @@ impl FlowStore {
                     node.internals.position_absolute =
                         crate::geometry::clamp_position(pos, extent, dimensions);
                 }
+                let always = node.internals.handle_bounds.is_none() || node.is_dragging();
                 self.spatial_grid
-                    .upsert(node_id, internal_node_to_rect(node));
+                    .upsert_with_flags(node_id, internal_node_to_rect(node), always);
                 changed = true;
 
                 if dim_changed {
@@ -266,12 +379,21 @@ impl FlowStore {
                         &mut updated,
                     );
                     if let Some(child_node) = self.node_lookup.get(&cid) {
-                        self.spatial_grid
-                            .upsert(&cid, internal_node_to_rect(child_node));
+                        let always = child_node.internals.handle_bounds.is_none()
+                            || child_node.is_dragging();
+                        self.spatial_grid.upsert_with_flags(
+                            &cid,
+                            internal_node_to_rect(child_node),
+                            always,
+                        );
                     }
                 }
             }
             self.recompute_initialized();
+            self.recompute_visible_nodes_bounds();
+            if !self.edge_lookup.is_empty() {
+                self.rebuild_edge_spatial_grid();
+            }
         }
 
         if let Some(child) = expand_child {
@@ -327,6 +449,50 @@ impl FlowStore {
         transform: Transform,
         only_render_visible: bool,
     ) -> Vec<String> {
+        if only_render_visible && self.edge_grid_built {
+            let view_rect = Rect::new(
+                -transform[0] / transform[2],
+                -transform[1] / transform[2],
+                viewport_size.width / transform[2],
+                viewport_size.height / transform[2],
+            );
+            let mut matched: Vec<(usize, &str)> = Vec::new();
+            for id in self
+                .edge_spatial_grid
+                .query_rect_refs(&view_rect)
+                .into_iter()
+                .chain(self.large_edge_ids.iter().map(String::as_str))
+            {
+                let Some((idx, _, edge)) = self.edge_lookup.get_full(id) else {
+                    continue;
+                };
+                if edge.hidden.unwrap_or(false) {
+                    continue;
+                }
+                let (Some(src), Some(tgt)) = (
+                    self.node_lookup.get(&edge.source),
+                    self.node_lookup.get(&edge.target),
+                ) else {
+                    continue;
+                };
+                if src.is_hidden() || tgt.is_hidden() {
+                    continue;
+                }
+                if is_edge_visible(
+                    src,
+                    tgt,
+                    viewport_size.width,
+                    viewport_size.height,
+                    transform,
+                ) {
+                    matched.push((idx, edge.id.as_str()));
+                }
+            }
+            matched.sort_unstable_by_key(|(idx, _)| *idx);
+            matched.dedup_by_key(|(idx, _)| *idx);
+            return matched.into_iter().map(|(_, id)| id.to_string()).collect();
+        }
+
         self.edge_lookup
             .values()
             .filter(|edge| {
@@ -366,7 +532,32 @@ impl FlowStore {
         only_render_visible: bool,
     ) -> Vec<ComputedEdgeGeometry> {
         let mut out = Vec::new();
-        for edge in self.edge_lookup.values() {
+        let candidate_edges: Vec<&Edge> = if only_render_visible && self.edge_grid_built {
+            let view_rect = Rect::new(
+                -transform[0] / transform[2],
+                -transform[1] / transform[2],
+                viewport_size.width / transform[2],
+                viewport_size.height / transform[2],
+            );
+            let mut matched: Vec<(usize, &Edge)> = Vec::new();
+            for id in self
+                .edge_spatial_grid
+                .query_rect_refs(&view_rect)
+                .into_iter()
+                .chain(self.large_edge_ids.iter().map(String::as_str))
+            {
+                if let Some((idx, _, edge)) = self.edge_lookup.get_full(id) {
+                    matched.push((idx, edge));
+                }
+            }
+            matched.sort_unstable_by_key(|(idx, _)| *idx);
+            matched.dedup_by_key(|(idx, _)| *idx);
+            matched.into_iter().map(|(_, edge)| edge).collect()
+        } else {
+            self.edge_lookup.values().collect()
+        };
+
+        for edge in candidate_edges {
             if edge.hidden.unwrap_or(false) {
                 continue;
             }

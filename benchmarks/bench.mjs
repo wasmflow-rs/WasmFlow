@@ -36,9 +36,15 @@ if (typeof registerHooks === 'function') {
   });
 }
 
-const { WasmFlowEngine, getBezierPath, getSmoothStepPath, initWasmSync } = await import(
-  '../packages/system/dist/index.js'
-);
+const {
+  WasmFlowEngine,
+  getBezierPath,
+  getBezierPathsBatch,
+  getSmoothStepPath,
+  getSmoothStepPathsBatch,
+  initWasmSync,
+  PositionCode,
+} = await import('../packages/system/dist/index.js');
 
 const NODE_SIZES = [1_000, 5_000, 10_000];
 const FRAMES = 60;
@@ -876,29 +882,86 @@ function benchmarkSize(nodeCount, wasmMemory) {
   }
   const jsSmoothStepMs = (performance.now() - tStepJs) / pathIters;
 
+  // 3b. Packed 1-call batch SVG edge path generation (Float64Array + Uint8Array)
+  const batchCoords = new Float64Array(endpoints.length * 4);
+  const batchPositions = new Uint8Array(endpoints.length * 2);
+  for (let i = 0; i < endpoints.length; i += 1) {
+    const ep = endpoints[i];
+    const c = i * 4;
+    const p = i * 2;
+    batchCoords[c] = ep.sourceX;
+    batchCoords[c + 1] = ep.sourceY;
+    batchCoords[c + 2] = ep.targetX;
+    batchCoords[c + 3] = ep.targetY;
+    batchPositions[p] = PositionCode[ep.sourcePosition];
+    batchPositions[p + 1] = PositionCode[ep.targetPosition];
+  }
+  getBezierPathsBatch(batchCoords, batchPositions, 0.25);
+  getSmoothStepPathsBatch(batchCoords, batchPositions, 5, 20, 0.5);
+
+  const tBezBatch = performance.now();
+  for (let iter = 0; iter < pathIters; iter += 1) {
+    const res = getBezierPathsBatch(batchCoords, batchPositions, 0.25);
+    sink += res.paths.length + res.labels.length;
+  }
+  const wasmBezierBatchMs = (performance.now() - tBezBatch) / pathIters;
+
+  const tStepBatch = performance.now();
+  for (let iter = 0; iter < pathIters; iter += 1) {
+    const res = getSmoothStepPathsBatch(batchCoords, batchPositions, 5, 20, 0.5);
+    sink += res.paths.length + res.labels.length;
+  }
+  const wasmSmoothStepBatchMs = (performance.now() - tStepBatch) / pathIters;
+
   // 4. Full 60-frame interactive pan/zoom loop
   for (let f = 0; f < 3; f += 1) {
     const vp = viewports[f];
-    activeEngine.setViewport(vp);
+    activeEngine.updateViewportFrame(
+      vp.x,
+      vp.y,
+      vp.zoom,
+      MINIMAP_W,
+      MINIMAP_H,
+      MINIMAP_OFFSET_SCALE,
+      true,
+    );
+    activeEngine.setViewportCoords(vp.x, vp.y, vp.zoom);
     activeEngine.getVisibleNodeIds(true);
     activeEngine.getVisibleEdgeIds(true);
-    activeEngine.computeMiniMapLayout(MINIMAP_W, MINIMAP_H, MINIMAP_OFFSET_SCALE);
+    activeEngine.computeMiniMapViewport(MINIMAP_W, MINIMAP_H, MINIMAP_OFFSET_SCALE);
   }
 
   const wasmFrameSamples = new Array(FRAMES);
+  const wasmSeparateFrameSamples = new Array(FRAMES);
   const jsFrameSamples = new Array(FRAMES);
   let visibleEdgesSum = 0;
 
   for (let f = 0; f < FRAMES; f += 1) {
     const vp = viewports[f];
     const t0 = performance.now();
-    activeEngine.setViewport(vp);
+    const frame = activeEngine.updateViewportFrame(
+      vp.x,
+      vp.y,
+      vp.zoom,
+      MINIMAP_W,
+      MINIMAP_H,
+      MINIMAP_OFFSET_SCALE,
+      true,
+    );
+    wasmFrameSamples[f] = performance.now() - t0;
+    visibleEdgesSum += frame.visibleEdgeIds.length;
+    sink += frame.visibleNodeIds.length + frame.miniMapViewport.viewBox.length;
+  }
+
+  for (let f = 0; f < FRAMES; f += 1) {
+    const vp = viewports[f];
+    const t0 = performance.now();
+    activeEngine.setViewportCoords(vp.x, vp.y, vp.zoom);
     const visNodes = activeEngine.getVisibleNodeIds(true);
     const visEdges = activeEngine.getVisibleEdgeIds(true);
-    const mm = activeEngine.computeMiniMapLayout(MINIMAP_W, MINIMAP_H, MINIMAP_OFFSET_SCALE);
-    wasmFrameSamples[f] = performance.now() - t0;
-    visibleEdgesSum += visEdges.length;
-    sink += visNodes.length + mm.nodes.length;
+    const mmVp = activeEngine.computeMiniMapViewport(MINIMAP_W, MINIMAP_H, MINIMAP_OFFSET_SCALE);
+    wasmSeparateFrameSamples[f] = performance.now() - t0;
+    sink += visNodes.length + visEdges.length + mmVp.viewBox.length;
   }
 
   for (let f = 0; f < FRAMES; f += 1) {
@@ -913,6 +976,7 @@ function benchmarkSize(nodeCount, wasmMemory) {
   }
 
   const wasmFrame = summarize(wasmFrameSamples);
+  const wasmSeparateFrame = summarize(wasmSeparateFrameSamples);
   const jsFrame = summarize(jsFrameSamples);
 
   const wasmPeakMemoryBytes = wasmMemory.buffer.byteLength;
@@ -946,11 +1010,15 @@ function benchmarkSize(nodeCount, wasmMemory) {
     },
     edgePaths: {
       bezierWasmMs: wasmBezierMs,
+      bezierBatchWasmMs: wasmBezierBatchMs,
       bezierJsMs: jsBezierMs,
       bezierJsOverWasmRatio: jsBezierMs / wasmBezierMs,
+      bezierBatchSpeedupRatio: jsBezierMs / wasmBezierBatchMs,
       smoothStepWasmMs: wasmSmoothStepMs,
+      smoothStepBatchWasmMs: wasmSmoothStepBatchMs,
       smoothStepJsMs: jsSmoothStepMs,
       smoothStepJsOverWasmRatio: jsSmoothStepMs / wasmSmoothStepMs,
+      smoothStepBatchSpeedupRatio: jsSmoothStepMs / wasmSmoothStepBatchMs,
     },
     frameLoop: {
       frames: FRAMES,
@@ -958,10 +1026,14 @@ function benchmarkSize(nodeCount, wasmMemory) {
       wasmAvgMs: wasmFrame.avgMs,
       wasmP95Ms: wasmFrame.p95Ms,
       wasmSimulatedFps: 1000 / wasmFrame.avgMs,
+      wasmSeparateAvgMs: wasmSeparateFrame.avgMs,
+      wasmSeparateP95Ms: wasmSeparateFrame.p95Ms,
+      wasmSeparateSimulatedFps: 1000 / wasmSeparateFrame.avgMs,
       jsAvgMs: jsFrame.avgMs,
       jsP95Ms: jsFrame.p95Ms,
       jsSimulatedFps: 1000 / jsFrame.avgMs,
       speedupRatio: jsFrame.avgMs / wasmFrame.avgMs,
+      separateSpeedupRatio: jsFrame.avgMs / wasmSeparateFrame.avgMs,
     },
     memory: {
       wasmLinearBeforeBytes: wasmBytesBefore,
@@ -1037,13 +1109,24 @@ function printMarkdown(report) {
   }
   console.log();
 
-  console.log('## 4. Full 60-Frame Interactive Pan/Zoom Loop (`setViewport` + nodes + edges + MiniMap)');
+  console.log('## 3b. Packed 1-Call Batch SVG Edge Path Generation (TypedArrays)');
   console.log();
-  console.log('| Nodes | Avg Vis Edges | WASM avg / p95 (ms) | WASM max FPS | Pure JS avg / p95 (ms) | JS max FPS | Ratio (JS/WASM) |');
+  console.log('| Edges | Bezier Batch WASM (ms) | Bezier JS (ms) | Speedup (JS/WASM) | SmoothStep Batch WASM (ms) | SmoothStep JS (ms) | Speedup (JS/WASM) |');
   console.log('| ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
   for (const r of results) {
     console.log(
-      `| ${r.nodeCount} | ${fmt(r.frameLoop.avgVisibleEdges, 1)} | ${fmt(r.frameLoop.wasmAvgMs)} / ${fmt(r.frameLoop.wasmP95Ms)} | ${fmt(r.frameLoop.wasmSimulatedFps, 1)} | ${fmt(r.frameLoop.jsAvgMs)} / ${fmt(r.frameLoop.jsP95Ms)} | ${fmt(r.frameLoop.jsSimulatedFps, 1)} | ${fmt(r.frameLoop.speedupRatio, 2)}x |`,
+      `| ${r.edgeCount} | ${fmt(r.edgePaths.bezierBatchWasmMs)} | ${fmt(r.edgePaths.bezierJsMs)} | ${fmt(r.edgePaths.bezierBatchSpeedupRatio, 2)}x | ${fmt(r.edgePaths.smoothStepBatchWasmMs)} | ${fmt(r.edgePaths.smoothStepJsMs)} | ${fmt(r.edgePaths.smoothStepBatchSpeedupRatio, 2)}x |`,
+    );
+  }
+  console.log();
+
+  console.log('## 4. Full 60-Frame Interactive Pan/Zoom Loop (1-call `updateViewportFrame` & Separate Cached Calls vs Pure JS)');
+  console.log();
+  console.log('| Nodes | Avg Vis Edges | WASM 1-call avg / p95 (ms) | 1-call FPS | WASM separate avg / p95 (ms) | Pure JS avg / p95 (ms) | JS FPS | 1-call Speedup |');
+  console.log('| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
+  for (const r of results) {
+    console.log(
+      `| ${r.nodeCount} | ${fmt(r.frameLoop.avgVisibleEdges, 1)} | ${fmt(r.frameLoop.wasmAvgMs)} / ${fmt(r.frameLoop.wasmP95Ms)} | ${fmt(r.frameLoop.wasmSimulatedFps, 1)} | ${fmt(r.frameLoop.wasmSeparateAvgMs)} / ${fmt(r.frameLoop.wasmSeparateP95Ms)} | ${fmt(r.frameLoop.jsAvgMs)} / ${fmt(r.frameLoop.jsP95Ms)} | ${fmt(r.frameLoop.jsSimulatedFps, 1)} | ${fmt(r.frameLoop.speedupRatio, 2)}x |`,
     );
   }
   console.log();

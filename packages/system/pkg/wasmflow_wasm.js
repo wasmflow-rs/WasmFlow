@@ -105,6 +105,20 @@ export class WasmFlowEngine {
         return takeFromExternrefTable0(ret[0]);
     }
     /**
+     * Computes only the MiniMap SVG viewport, scale, and cutout mask path in O(1).
+     * @param {number} minimap_width
+     * @param {number} minimap_height
+     * @param {number | null} [offset_scale]
+     * @returns {any}
+     */
+    computeMiniMapViewport(minimap_width, minimap_height, offset_scale) {
+        const ret = wasm.wasmflowengine_computeMiniMapViewport(this.__wbg_ptr, minimap_width, minimap_height, !isLikeNone(offset_scale), isLikeNone(offset_scale) ? 0 : offset_scale);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
      * Computes target zoom from a MiniMap wheel event.
      * @param {number} delta_y
      * @param {number} delta_mode
@@ -308,6 +322,25 @@ export class WasmFlowEngine {
      */
     getMetrics() {
         const ret = wasm.wasmflowengine_getMetrics(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
+     * Packs visible MiniMap node rects into a flat `Float64Array` (`[x, y, w, h, selected, ...]`).
+     * @returns {Float64Array}
+     */
+    getMiniMapNodeRects() {
+        const ret = wasm.wasmflowengine_getMiniMapNodeRects(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * Returns visible node rectangles for the MiniMap SVG (cache across pan/zoom frames).
+     * @returns {any}
+     */
+    getMiniMapNodes() {
+        const ret = wasm.wasmflowengine_getMiniMapNodes(this.__wbg_ptr);
         if (ret[2]) {
             throw takeFromExternrefTable0(ret[1]);
         }
@@ -550,6 +583,20 @@ export class WasmFlowEngine {
         return takeFromExternrefTable0(ret[0]);
     }
     /**
+     * Sets the camera viewport using scalar coordinates (avoids JS object deserialization).
+     * @param {number} x
+     * @param {number} y
+     * @param {number} zoom
+     * @returns {any}
+     */
+    setViewportCoords(x, y, zoom) {
+        const ret = wasm.wasmflowengine_setViewportCoords(this.__wbg_ptr, x, y, zoom);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
      * Updates container width/height used for culling and constraints.
      * @param {number} width
      * @param {number} height
@@ -746,6 +793,24 @@ export class WasmFlowEngine {
      */
     updateResize(flow_x, flow_y) {
         const ret = wasm.wasmflowengine_updateResize(this.__wbg_ptr, flow_x, flow_y);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
+     * Updates viewport and returns visible node/edge IDs plus O(1) MiniMap viewport in one call.
+     * @param {number} x
+     * @param {number} y
+     * @param {number} zoom
+     * @param {number} minimap_width
+     * @param {number} minimap_height
+     * @param {number | null} [offset_scale]
+     * @param {boolean | null} [only_render_visible]
+     * @returns {any}
+     */
+    updateViewportFrame(x, y, zoom, minimap_width, minimap_height, offset_scale, only_render_visible) {
+        const ret = wasm.wasmflowengine_updateViewportFrame(this.__wbg_ptr, x, y, zoom, minimap_width, minimap_height, !isLikeNone(offset_scale), isLikeNone(offset_scale) ? 0 : offset_scale, isLikeNone(only_render_visible) ? 0xFFFFFF : only_render_visible ? 1 : 0);
         if (ret[2]) {
             throw takeFromExternrefTable0(ret[1]);
         }
@@ -1012,6 +1077,36 @@ export function getBezierEdgeCenter(source_x, source_y, target_x, target_y, sour
  */
 export function getBezierPath(source_x, source_y, source_position, target_x, target_y, target_position, curvature) {
     const ret = wasm.getBezierPath(source_x, source_y, source_position, target_x, target_y, target_position, !isLikeNone(curvature), isLikeNone(curvature) ? 0 : curvature);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * Batch-computes cubic bezier SVG paths and label metadata from packed typed arrays.
+ *
+ * `coords` contains `4 * N` floats `[sx, sy, tx, ty, ...]` and `positions` contains `2 * N`
+ * bytes `[sourcePos, targetPos, ...]` encoded as `0 = left, 1 = top, 2 = right, 3 = bottom`.
+ * @param {Float64Array | number[]} coords
+ * @param {Uint8Array | number[]} positions
+ * @param {number | null} [curvature]
+ * @returns {any}
+ */
+export function getBezierPathsBatch(coords, positions, curvature) {
+    const val3 = +(isLikeNone(curvature) ? 0 : curvature);
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(coords, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray8ToWasm0(positions, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.getBezierPathsBatch(ptr0, len0, ptr1, len1, !isLikeNone(curvature), val3);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }
@@ -1497,6 +1592,40 @@ export function getSmoothStepPath(source_x, source_y, source_position, target_x,
 }
 
 /**
+ * Batch-computes smooth-step SVG paths and label metadata from packed typed arrays.
+ *
+ * `coords` contains `4 * N` floats `[sx, sy, tx, ty, ...]` and `positions` contains `2 * N`
+ * bytes `[sourcePos, targetPos, ...]` encoded as `0 = left, 1 = top, 2 = right, 3 = bottom`.
+ * @param {Float64Array | number[]} coords
+ * @param {Uint8Array | number[]} positions
+ * @param {number | null} [border_radius]
+ * @param {number | null} [offset]
+ * @param {number | null} [step_position]
+ * @returns {any}
+ */
+export function getSmoothStepPathsBatch(coords, positions, border_radius, offset, step_position) {
+    const val3 = +(isLikeNone(border_radius) ? 0 : border_radius);
+    const val4 = +(isLikeNone(offset) ? 0 : offset);
+    const val5 = +(isLikeNone(step_position) ? 0 : step_position);
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(coords, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray8ToWasm0(positions, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.getSmoothStepPathsBatch(ptr0, len0, ptr1, len1, !isLikeNone(border_radius), val3, !isLikeNone(offset), val4, !isLikeNone(step_position), val5);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
  * Computes a sharp right-angle step SVG path.
  * @param {number} source_x
  * @param {number} source_y
@@ -1903,6 +2032,14 @@ function __wbg_get_imports() {
             const ret = new Object();
             return ret;
         },
+        __wbg_new_from_slice_aaf85a9746711968: function(arg0, arg1) {
+            const ret = new Float64Array(getArrayF64FromWasm0(arg0, arg1));
+            return ret;
+        },
+        __wbg_new_with_length_a3dc62dea6e2e158: function(arg0) {
+            const ret = new Array(arg0 >>> 0);
+            return ret;
+        },
         __wbg_next_178c1651c11432b3: function(arg0) {
             const ret = arg0.next;
             return ret;
@@ -1918,6 +2055,10 @@ function __wbg_get_imports() {
         __wbg_prototypesetcall_13162965d1fe7aa3: function(arg0, arg1, arg2) {
             Uint8Array.prototype.set.call(getArrayU8FromWasm0(arg0, arg1), arg2);
         },
+        __wbg_set_2793479888329cb6: function() { return handleError(function (arg0, arg1, arg2) {
+            const ret = Reflect.set(arg0, arg1, arg2);
+            return ret;
+        }, arguments); },
         __wbg_set_8282f7e0d2d01336: function(arg0, arg1, arg2) {
             const ret = arg0.set(arg1, arg2);
             return ret;
@@ -2035,6 +2176,11 @@ function debugString(val) {
     }
 }
 
+function getArrayF64FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getFloat64ArrayMemory0().subarray(ptr / 8, ptr / 8 + len);
+}
+
 function getArrayU8FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
@@ -2046,6 +2192,14 @@ function getDataViewMemory0() {
         cachedDataViewMemory0 = new DataView(wasm.memory.buffer);
     }
     return cachedDataViewMemory0;
+}
+
+let cachedFloat64ArrayMemory0 = null;
+function getFloat64ArrayMemory0() {
+    if (cachedFloat64ArrayMemory0 === null || cachedFloat64ArrayMemory0.byteLength === 0) {
+        cachedFloat64ArrayMemory0 = new Float64Array(wasm.memory.buffer);
+    }
+    return cachedFloat64ArrayMemory0;
 }
 
 function getStringFromWasm0(ptr, len) {
@@ -2072,6 +2226,20 @@ function handleError(f, args) {
 
 function isLikeNone(x) {
     return x === undefined || x === null;
+}
+
+function passArray8ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 1, 1) >>> 0;
+    getUint8ArrayMemory0().set(arg, ptr / 1);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
+
+function passArrayF64ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 8, 8) >>> 0;
+    getFloat64ArrayMemory0().set(arg, ptr / 8);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
 }
 
 function passStringToWasm0(arg, malloc, realloc) {
@@ -2152,6 +2320,7 @@ function __wbg_finalize_init(instance, module) {
     wasm = instance.exports;
     wasmModule = module;
     cachedDataViewMemory0 = null;
+    cachedFloat64ArrayMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();
     return wasm;
